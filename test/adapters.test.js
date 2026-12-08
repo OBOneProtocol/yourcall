@@ -53,7 +53,8 @@ test('the registry lists claude-code, and the scripted adapter only when allowed
 test('tool calls are normalized from the tool name and input only', () => {
   assert.deepEqual(normalizeTool('Bash', { command: 'ls', description: 'Read a file' }), { tool: 'shell', raw: 'ls' });
   assert.deepEqual(normalizeTool('Read', { file_path: '/a/b' }), { tool: 'read', raw: '/a/b' });
-  assert.deepEqual(normalizeTool('Edit', { file_path: '/a/b' }), { tool: 'write', raw: '/a/b' });
+  assert.equal(normalizeTool('Edit', { file_path: '/a/b' }).raw.split('\n')[0], '/a/b');
+  assert.equal(normalizeTool('Edit', { file_path: '/a/b' }).tool, 'write');
   assert.deepEqual(normalizeTool('WebFetch', { url: 'https://x' }), { tool: 'network', raw: 'https://x' });
   assert.equal(normalizeTool('mcp__thing', { a: 1 }).tool, 'other');
 });

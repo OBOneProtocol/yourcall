@@ -96,4 +96,4 @@ Tests use `node:test`, run offline, and use a scripted fake agent plus a stand-i
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). Copyright 2026 Jesse Obymako. (The license choice is the owner's to confirm.)
+Apache-2.0. See [LICENSE](LICENSE). Copyright 2026 Jesse Obymako.

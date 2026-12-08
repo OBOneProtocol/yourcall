@@ -121,7 +121,7 @@ test('declining the changed policy stops the run before it starts', async (t) =>
 test('a policy file in the workdir is input only: the active copy lives in the data folder', async (t) => {
   const sb = sandbox(t);
   await runWithPolicyFile(sb, JSON.stringify({ version: 1, gates: { push: 'deny' } }), 'yes');
-  assert.equal(policy.loadFile(sb.l.policy).gates.push, 'deny');
+  assert.equal(policy.loadFile(sb.l.policy).gates.push, 'ask'); // never copied from the project folder
 });
 
 test('an invalid policy file stops the run with a plain message', async (t) => {
