@@ -319,11 +319,15 @@ class Run {
       process.on('SIGTERM', this._onSignal);
     }
 
+    // An adapter may start its agent only when the first event is pulled, so watch for the pid.
+    this._pidTimer = setInterval(() => this._syncPid(), 50);
+    this._pidTimer.unref();
     try {
       this.loopPromise = this._loop();
       await this.loopPromise;
       if (this.stopPromise) await this.stopPromise;
     } finally {
+      clearInterval(this._pidTimer);
       if (o.handleSignals) {
         process.removeListener('SIGINT', this._onSignal);
         process.removeListener('SIGTERM', this._onSignal);
@@ -346,6 +350,7 @@ class Run {
       control: { address: this.address, tokenFile: this.files.token }, allowedTools: [],
       home: this.l.home, runDir: this.files.dir, masker: this.masker,
     })[Symbol.asyncIterator]();
+    this._syncPid();
     let finishedNormally = false;
     try {
       while (true) {
