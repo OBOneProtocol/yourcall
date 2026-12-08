@@ -104,6 +104,15 @@ class ClaudeCodeAdapter {
     return null;
   }
 
+  /** The installed version, or "". @param {string|null} [exe] */
+  installedVersion(exe = this._find()) {
+    if (!exe) return '';
+    try {
+      const out = execFileSync(exe, ['--version'], { encoding: 'utf8', timeout: 10000, env: scrubEnv(this.env), stdio: ['ignore', 'pipe', 'ignore'] });
+      return (/\d+\.\d+\.\d+/.exec(out) || [''])[0];
+    } catch { return ''; }
+  }
+
   /**
    * Null unless Claude Code is installed AND the pause-before-tool check
    * (docs/SPIKE.md) was recorded for this exact version. The reason is in
@@ -115,11 +124,7 @@ class ClaudeCodeAdapter {
       this.reason = 'Claude Code was not found on this computer. Install it, run it once to sign in, then try again.';
       return null;
     }
-    let version = '';
-    try {
-      const out = execFileSync(exe, ['--version'], { encoding: 'utf8', timeout: 10000, env: scrubEnv(this.env), stdio: ['ignore', 'pipe', 'ignore'] });
-      version = (/\d+\.\d+\.\d+/.exec(out) || [''])[0];
-    } catch { /* handled below */ }
+    const version = this.installedVersion(exe);
     if (!version) {
       this.reason = 'Claude Code was found but did not report its version.';
       return null;
