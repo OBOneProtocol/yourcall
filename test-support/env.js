@@ -3,10 +3,10 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createKey, Audit } = require('../../src/core/audit');
-const { layout, mkdirPrivate } = require('../../src/core/paths');
-const policyLib = require('../../src/core/policy');
-const { writeConfirmedPolicy } = require('../../src/cli/setup');
+const { createKey, Audit } = require('../src/core/audit');
+const { layout, mkdirPrivate } = require('../src/core/paths');
+const policyLib = require('../src/core/policy');
+const { writeConfirmedPolicy } = require('../src/cli/setup');
 
 /** A temp RUNNER_HOME and workdir, with a key and the default policy confirmed. */
 function sandbox(t, opts = {}) {

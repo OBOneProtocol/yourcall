@@ -8,9 +8,9 @@ const { spawn } = require('node:child_process');
 const { Audit, readKey, verify, AuditLockedError, AuditCorruptError } = require('../src/core/audit');
 const { Run } = require('../src/core/run');
 const { FakeAdapter } = require('../src/adapters/fake');
-const { sandbox, wait, until } = require('./helpers/env');
+const { sandbox, wait, until } = require('../test-support/env');
 
-const writer = path.join(__dirname, 'helpers', 'audit-writer.js');
+const writer = path.join(__dirname, '..', 'test-support', 'audit-writer.js');
 
 function startWriter(home) {
   const child = spawn(process.execPath, [writer, home], { stdio: ['ignore', 'pipe', 'ignore'] });
@@ -131,7 +131,7 @@ test('the HMAC chain detects tampering, deletion and reordering', (t) => {
   fs.writeFileSync(sb.l.audit, swapped.join('\n') + '\n');
   assert.equal(verify(sb.l.audit, key).ok, false);
 
-  // A wrong key cannot verify, and a forger without the key cannot re-seal.
+  // A wrong key cannot verify, and someone without the key cannot re-seal.
   fs.writeFileSync(sb.l.audit, orig);
   assert.equal(verify(sb.l.audit, Buffer.alloc(32, 1)).ok, false);
   assert.equal(verify(sb.l.audit, key).ok, true);

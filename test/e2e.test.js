@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { main } = require('../src/cli/index');
 const msg = require('../src/text/messages');
-const { sandbox, auditEntries } = require('./helpers/env');
-const { drive } = require('./helpers/cli');
+const { sandbox, auditEntries } = require('../test-support/env');
+const { drive } = require('../test-support/cli');
 
 function fakeEnv(sb, script) {
   const file = path.join(sb.root, 'script.json');

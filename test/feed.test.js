@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Feed } = require('../src/core/feed');
 const { createMasker } = require('../src/core/mask');
-const { sandbox } = require('./helpers/env');
+const { sandbox } = require('../test-support/env');
 
 test('feed lines are numbered, plain past tense, and stripped of control characters and secrets', (t) => {
   const sb = sandbox(t);

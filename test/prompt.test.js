@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { PassThrough } = require('node:stream');
 const { Prompt } = require('../src/cli/prompt');
 const msg = require('../src/text/messages');
-const { wait } = require('./helpers/env');
+const { wait } = require('../test-support/env');
 
 function make(opts = {}) {
   const input = new PassThrough();

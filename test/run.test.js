@@ -8,7 +8,7 @@ const { Run } = require('../src/core/run');
 const { Audit, readKey } = require('../src/core/audit');
 const { FakeAdapter } = require('../src/adapters/fake');
 const { Feed } = require('../src/core/feed');
-const { sandbox, StubPrompt, wait, until, auditEntries } = require('./helpers/env');
+const { sandbox, StubPrompt, wait, until, auditEntries } = require('../test-support/env');
 
 function makeRun(sb, script, over = {}) {
   const adapter = new FakeAdapter(script, over.adapterOpts);

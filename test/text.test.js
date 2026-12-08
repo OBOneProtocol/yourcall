@@ -84,7 +84,7 @@ test('the first-run text is the three agreed sentences, and the screen wording m
   assert.doesNotMatch(msg.renderPrompt(d), /from the exact command/);
 });
 
-test('no em dashes or agent-swarm vocabulary in user-facing text', () => {
+test('no em dashes in user-facing text', () => {
   const all = Object.values(msg).filter((v) => typeof v === 'string').join('\n');
   assert.doesNotMatch(all, /\u2014/);
 });

@@ -13,10 +13,10 @@ const { ControlServer, newAddress } = require('../src/core/control');
 const { Run } = require('../src/core/run');
 const { treeAlive } = require('../src/core/spawn');
 const { layout } = require('../src/core/paths');
-const { sandbox, StubPrompt, until, auditEntries, wait } = require('./helpers/env');
+const { sandbox, StubPrompt, until, auditEntries, wait } = require('../test-support/env');
 
 const posixOnly = { skip: process.platform === 'win32' ? 'POSIX shell scripts' : false };
-const fakeClaudeJs = path.join(__dirname, 'helpers', 'fake-claude.js');
+const fakeClaudeJs = path.join(__dirname, '..', 'test-support', 'fake-claude.js');
 
 /** An executable named claude in a temp folder that runs the fake. */
 function installFakeClaude(sb, script) {

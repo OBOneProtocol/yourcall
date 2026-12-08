@@ -15,10 +15,10 @@ const { execFileSync } = require('node:child_process');
 function running(pid) {
   try { return !/^Z/.test(execFileSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).trim()) && execFileSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).trim() !== ''; } catch { return false; }
 }
-const { sandbox, until, wait, auditEntries } = require('./helpers/env');
+const { sandbox, until, wait, auditEntries } = require('../test-support/env');
 
 const posixOnly = { skip: process.platform === 'win32' ? 'POSIX signals' : false };
-const childScript = path.join(__dirname, 'helpers', 'run-child.js');
+const childScript = path.join(__dirname, '..', 'test-support', 'run-child.js');
 
 function startChild(t, sb, mode) {
   const child = spawn(process.execPath, [childScript, sb.home, sb.workdir, mode], { stdio: ['ignore', 'pipe', 'pipe'] });

@@ -1,7 +1,7 @@
 'use strict';
 // Child process for crash tests: writes audit events in a tight loop until killed.
-const { Audit, readKey } = require('../../src/core/audit');
-const { layout } = require('../../src/core/paths');
+const { Audit, readKey } = require('../src/core/audit');
+const { layout } = require('../src/core/paths');
 
 const l = layout(process.argv[2]);
 const audit = Audit.open(l, readKey(l.key));

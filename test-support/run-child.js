@@ -3,9 +3,9 @@
 // argv: <home> <workdir> <mode>   mode: gate | agent
 const fs = require('node:fs');
 const path = require('node:path');
-const { Run } = require('../../src/core/run');
-const { FakeAdapter } = require('../../src/adapters/fake');
-const { spawnAgent, scrubEnv, endTree } = require('../../src/core/spawn');
+const { Run } = require('../src/core/run');
+const { FakeAdapter } = require('../src/adapters/fake');
+const { spawnAgent, scrubEnv, endTree } = require('../src/core/spawn');
 
 const [home, workdir, mode] = process.argv.slice(2);
 const say = (s) => process.stdout.write(s + '\n');

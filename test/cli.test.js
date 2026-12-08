@@ -9,8 +9,8 @@ const { main, parseArgs } = require('../src/cli/index');
 const { Audit } = require('../src/core/audit');
 const policy = require('../src/core/policy');
 const msg = require('../src/text/messages');
-const { sandbox, auditEntries } = require('./helpers/env');
-const { drive } = require('./helpers/cli');
+const { sandbox, auditEntries } = require('../test-support/env');
+const { drive } = require('../test-support/cli');
 
 test('about --data prints the data statement text exactly', async (t) => {
   const sb = sandbox(t, { setup: false });
@@ -99,7 +99,7 @@ test('audit verify reports the first bad line', async (t) => {
   assert.equal(await main(['audit', 'verify'], d.io), 0);
   assert.match(d.text(), /intact: \d+ entries/);
   const lines = fs.readFileSync(sb.l.audit, 'utf8').split('\n');
-  lines[0] = lines[0].replace('log_created', 'log_forged');
+  lines[0] = lines[0].replace('log_created', 'log_edited');
   fs.writeFileSync(sb.l.audit, lines.join('\n'));
   d = drive(sb.env);
   assert.equal(await main(['audit', 'verify'], d.io), 1);

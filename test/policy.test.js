@@ -9,7 +9,7 @@ const { Run } = require('../src/core/run');
 const { FakeAdapter } = require('../src/adapters/fake');
 const { Gate } = require('../src/core/gate');
 const { createMasker } = require('../src/core/mask');
-const { sandbox, StubPrompt, auditEntries } = require('./helpers/env');
+const { sandbox, StubPrompt, auditEntries } = require('../test-support/env');
 
 test('the default policy gates every category', () => {
   const p = policy.defaultPolicy();
