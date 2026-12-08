@@ -78,7 +78,7 @@ class Audit {
   /**
    * @param {{audit: string, auditRecovered: string, auditLock: string}} l
    * @param {Buffer} key
-   * @param {{knownLastN?: number, knownLastMac?: string, now?: () => Date}} [opts]
+   * @param {{knownLastN?: number, knownLastMac?: string, now?: () => Date, masker?: {maskDeep: (v: any) => any}}} [opts]
    */
   static open(l, key, opts = {}) {
     mkdirPrivate(path.dirname(l.audit));
@@ -114,6 +114,7 @@ class Audit {
     this.layout = l;
     this.key = key;
     this.now = opts.now || (() => new Date());
+    this.masker = opts.masker || null;
     this.closed = false;
     /** what recovery found at open */
     this.recovery = { partialTail: false, cutOff: false, tailMismatch: false, recoveredBytes: 0 };
@@ -170,7 +171,8 @@ class Audit {
    */
   append(event, fields = {}) {
     if (this.closed) throw new AuditError('The audit log is closed.');
-    const entry = { n: this.n + 1, t: this.now().toISOString(), event, ...fields, prev: this.lastMac };
+    const safe = this.masker ? this.masker.maskDeep(fields) : fields;
+    const entry = { n: this.n + 1, t: this.now().toISOString(), event, ...safe, prev: this.lastMac };
     const body = JSON.stringify(entry);
     const mac = macOf(this.key, this.lastMac, body);
     const line = JSON.stringify({ ...entry, mac }) + '\n';
