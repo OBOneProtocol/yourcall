@@ -1,0 +1,156 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const path = require('node:path');
+const { classify } = require('./classify');
+const { matchLoosen } = require('./policy');
+const { oneLine } = require('./sanitize');
+const msg = require('../text/messages');
+
+/** @param {string} tool @param {string} raw */
+function actionHash(tool, raw) {
+  return crypto.createHash('sha256').update(String(tool)).update('\n').update(String(raw)).digest('hex');
+}
+
+/**
+ * Decides, for each proposed step, whether it may be released. A step that
+ * needs a person is not released until a person answers. An approval is tied
+ * to the step id and the hash of the exact action, and is used once.
+ */
+class Gate {
+  /**
+   * @param {object} o
+   * @param {ReturnType<import('./policy').defaultPolicy>} o.policy
+   * @param {{workdir: string, runnerHome?: string}} o.where
+   * @param {(event: string, fields?: object) => void} o.log          durable audit write
+   * @param {(who: string, what: string, result: string, detail?: object) => void} o.feed
+   * @param {(view: object) => Promise<string>} o.ask                 resolves 'yes' or 'no'
+   * @param {(text: string) => Promise<string>} o.askChoice           resolves continue, change or stop
+   * @param {{mask: (s: string) => string, containsSecret: (s: string) => boolean}} o.masker
+   * @param {boolean} o.interactive
+   * @param {Promise<void>} o.stopSignal                               resolves when the run is stopping
+   * @param {string} o.task
+   * @param {number} [o.declineLimit]
+   */
+  constructor(o) {
+    this.o = o;
+    this.declineLimit = o.declineLimit ?? 3;
+    this.declines = 0;
+    /** @type {Set<string>} */ this.seen = new Set();
+    /** @type {Map<string, {hash: string, tool: string, raw: string, category: string}>} */ this.released = new Map();
+    /** @type {Set<string>} absolute paths the agent wrote during this run */ this.agentWrote = new Set();
+    this.pendingCount = 0;
+  }
+
+  _ctx() {
+    return {
+      workdir: this.o.where.workdir,
+      denied: this.o.policy.paths_denied,
+      runnerHome: this.o.where.runnerHome,
+      agentWrote: this.agentWrote,
+    };
+  }
+
+  /**
+   * @param {{stepId: string, tool: string, raw: string}} step
+   * @returns {Promise<{decision: 'approved'|'denied', category: string, by: string, limit?: string, bypass?: string}>}
+   */
+  async handle(step) {
+    const { log, feed, masker } = this.o;
+    const stepId = String(step.stepId);
+    const tool = String(step.tool || 'shell');
+    const raw = typeof step.raw === 'string' ? step.raw : String(step.raw ?? '');
+    if (this.seen.has(stepId)) return { decision: 'denied', category: 'unknown', by: 'runner', bypass: `step ${stepId} was proposed twice` };
+    this.seen.add(stepId);
+
+    const hash = actionHash(tool, raw);
+    const cls = classify({ tool, raw }, this._ctx());
+    const shownRaw = masker.mask(oneLine(raw));
+    const base = { step: stepId, action_hash: hash, category: cls.category, action: shownRaw.slice(0, 500) };
+
+    const release = (by) => {
+      this.released.set(stepId, { hash, tool, raw, category: cls.category });
+      return { decision: /** @type {const} */ ('approved'), category: cls.category, by };
+    };
+
+    if (cls.readOnly) return release('allowlist');
+
+    const loose = matchLoosen(this.o.policy, { tool, raw, workdir: this.o.where.workdir }, cls);
+    if (loose) {
+      log('gate_loosened', { ...base, loosened_by: loose });
+      return release('policy-loosen');
+    }
+
+    if (this.o.policy.gates[cls.category] === 'deny') {
+      log('gate_policy_denied', base);
+      feed('runner', `Blocked by your policy: ${shownRaw}`, 'declined');
+      return { decision: 'denied', category: cls.category, by: 'policy' };
+    }
+
+    // The gate is shown (and durable) before anything is asked.
+    log('gate_shown', base);
+    feed('person', msg.askedTo({ raw: shownRaw }), 'waiting');
+    const d = msg.describe({ category: cls.category, raw: shownRaw, tool });
+    const view = { ...d, category: cls.category, raw: shownRaw, secret: masker.containsSecret(raw), stepId };
+
+    let answer = 'no';
+    let by = 'local-user';
+    if (!this.o.interactive) {
+      by = 'no-terminal';
+    } else {
+      this.pendingCount++;
+      try {
+        const r = await Promise.race([
+          this.o.ask(view).then((a) => (a === 'yes' ? 'yes' : 'no')),
+          this.o.stopSignal.then(() => 'stop'),
+        ]);
+        if (r === 'stop') by = 'stop';
+        else answer = r;
+      } finally {
+        this.pendingCount--;
+      }
+    }
+    log('gate_answered', { ...base, answer, by });
+
+    if (answer === 'yes') {
+      feed('person', 'You said yes', 'ok');
+      return release(by);
+    }
+    feed('person', by === 'stop' ? 'Closed this question because you stopped the run' : by === 'no-terminal' ? 'No terminal to ask on, so this step was declined' : 'You said no', 'declined');
+    const result = { decision: /** @type {const} */ ('denied'), category: cls.category, by };
+    if (by === 'stop') return result;
+    this.declines++;
+    if (this.declines >= this.declineLimit) {
+      const choice = this.o.interactive ? await this.o.askChoice(msg.declineLimit(this.o.task)) : 'stop';
+      log('decline_limit', { declines: this.declines, choice });
+      if (choice === 'continue') this.declines = 0;
+      else return { ...result, limit: choice === 'change' ? 'change' : 'stop' };
+    }
+    return result;
+  }
+
+  /**
+   * Check a finished step against what was released. Single use.
+   * @param {{stepId: string, tool?: string, raw: string}} step
+   * @returns {{ok: true} | {ok: false, reason: string}}
+   */
+  verifyDone(step) {
+    const stepId = String(step.stepId);
+    const rec = this.released.get(stepId);
+    if (!rec) {
+      return { ok: false, reason: this.seen.has(stepId) ? `step ${stepId} finished but was never released` : `step ${stepId} finished but was never proposed` };
+    }
+    this.released.delete(stepId); // used once
+    const h = actionHash(step.tool || rec.tool, typeof step.raw === 'string' ? step.raw : String(step.raw ?? ''));
+    if (h !== rec.hash) return { ok: false, reason: `step ${stepId} ran an action that differs from the one that was approved` };
+    if (rec.tool === 'write') this.agentWrote.add(path.resolve(this.o.where.workdir, rec.raw));
+    return { ok: true };
+  }
+
+  /** Steps released and not yet reported done. */
+  inFlight() {
+    return [...this.released.entries()].map(([stepId, r]) => ({ stepId, ...r }));
+  }
+}
+
+module.exports = { Gate, actionHash };
