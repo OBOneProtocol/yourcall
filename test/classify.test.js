@@ -59,7 +59,7 @@ test('near misses of the allowlist are not read-only', () => {
   for (const raw of [
     'git status --no-ext-diff', 'git diff', 'git log', 'git diff --no-ext-diff', 'git -c core.pager=x log --no-ext-diff --no-textconv',
     'git log --no-ext-diff --no-textconv --output=x', 'cat a b', 'cat -n a', 'grep -P x a', 'grep foo', 'grep -rn foo', 'grep -f pat a',
-    'ls -R', 'ls --color=always', 'cat ~/.ssh/id_rsa', 'cat .env', 'cat ../../.ssh/config', 'git show HEAD', 'file -f x',
+    'ls -R', 'ls --color=always', 'cat ~/.ssh/id_rsa', 'cat .env', 'cat ' + path.relative(process.cwd(), path.join(os.homedir(), '.ssh', 'config')), 'git show HEAD', 'file -f x',
   ]) assert.notEqual(cat(raw), 'read_only', raw);
 });
 
