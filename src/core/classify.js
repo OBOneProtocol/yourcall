@@ -133,7 +133,8 @@ function isReadOnlyCommand(t, ctx) {
         const a = rest[i];
         if (inPaths) { if (!pathOk(a, ctx)) return false; continue; }
         if (a === '--') { inPaths = true; continue; }
-        if (a === '--no-ext-diff' || a === '--no-textconv' || GIT_EXTRA_FLAGS.has(a)) continue;
+        if (sub !== 'status' && (a === '--no-ext-diff' || a === '--no-textconv')) continue;
+        if (GIT_EXTRA_FLAGS.has(a)) continue;
         if (a === '-n') {
           if (!/^\d{1,4}$/.test(rest[i + 1] || '')) return false;
           i++; continue;
