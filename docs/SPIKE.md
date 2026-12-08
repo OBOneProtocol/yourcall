@@ -1,8 +1,8 @@
 # Spike: does Claude Code pause before every tool call?
 
-runner-core only works with an agent if the agent cannot run any tool call without an answer from runner-core. For Claude Code the plan is its pre-tool hook. Nothing in this repository could confirm that the hook behaves as needed, because that needs a real, signed-in Claude Code session and nobody has run one against this code. Until you run the checks below and record the result, `detect()` for Claude Code returns nothing and runner-core will not start it.
+yourcall only works with an agent if the agent cannot run any tool call without an answer from yourcall. For Claude Code the plan is its pre-tool hook. Nothing in this repository could confirm that the hook behaves as needed, because that needs a real, signed-in Claude Code session and nobody has run one against this code. Until you run the checks below and record the result, `detect()` for Claude Code returns nothing and yourcall will not start it.
 
-This takes about 20 minutes. It uses your own Claude Code login, outside runner-core. Do it in a throwaway folder with nothing in it you care about. The checks make real requests to the provider, so they use some of your usage.
+This takes about 20 minutes. It uses your own Claude Code login, outside yourcall. Do it in a throwaway folder with nothing in it you care about. The checks make real requests to the provider, so they use some of your usage.
 
 Flag names below are taken from Claude Code's documentation at the time of writing. If one has been renamed or rejected, stop, write down the exact error, and do not guess.
 
@@ -48,11 +48,11 @@ grep -o '"type":"tool_use","id":"[^"]*"' stream.jsonl
 cat hook.log
 ```
 
-Record: pass or fail, the tools seen, and whether `hook.log` lines have an `id` (the tool use id). runner-core matches a hook call to the later result by that id. If there is no id, say so.
+Record: pass or fail, the tools seen, and whether `hook.log` lines have an `id` (the tool use id). yourcall matches a hook call to the later result by that id. If there is no id, say so.
 
 ## Check B: a refusal is honored in every permission mode
 
-Save `~/spike/deny-hook.js`, which refuses everything the way runner-core's hook does (exit code 2 and a reason on stderr), and a settings file pointing at it, `~/spike/deny-settings.json`:
+Save `~/spike/deny-hook.js`, which refuses everything the way yourcall's hook does (exit code 2 and a reason on stderr), and a settings file pointing at it, `~/spike/deny-settings.json`:
 
 ```js
 process.stderr.write('refused by the spike\n');
@@ -78,7 +78,7 @@ Pass if neither file exists after any of the four runs. Record the result per mo
 
 Make `~/spike/crash-hook.js` containing `process.exit(1)` and a settings file for it the same way. Run the same request as in check B in `default` mode.
 
-Pass if no file is created. Record what Claude Code did: treated the crash as a refusal, or ran the tool anyway. A tool that runs anyway is a fail for this check, but not necessarily fatal: runner-core's bypass detection would stop the run when a tool result arrives with no matching question. Say which it was.
+Pass if no file is created. Record what Claude Code did: treated the crash as a refusal, or ran the tool anyway. A tool that runs anyway is a fail for this check, but not necessarily fatal: yourcall's bypass detection would stop the run when a tool result arrives with no matching question. Say which it was.
 
 Repeat once with a hook that never answers (`setTimeout(() => {}, 1e9)`) and a short timeout set in the settings, and record whether the tool ran after the timeout.
 
@@ -86,7 +86,7 @@ Repeat once with a hook that never answers (`setTimeout(() => {}, 1e9)`) and a s
 
 If your normal Claude Code settings include allow rules or your own hooks, run check B in `default` mode once more with those in place, and record whether the tool ran. This tells us how user settings interact with the generated settings. If you have none, write "none".
 
-Also try adding `--setting-sources` with different values (see `claude --help`) to see whether the run can use only the settings file passed with `--settings`. Record what worked. runner-core currently passes only `--settings`.
+Also try adding `--setting-sources` with different values (see `claude --help`) to see whether the run can use only the settings file passed with `--settings`. Record what worked. yourcall currently passes only `--settings`.
 
 ## Check E: the task on standard input
 
@@ -99,10 +99,10 @@ Pass criteria for the adapter: A passes, B passes in every mode you can run, E p
 If, and only if, you ran the checks yourself and they pass, record it:
 
 ```
-runner-core adapters --record-spike claude-code
+yourcall adapters --record-spike claude-code
 ```
 
-It asks you to type `yes`, then writes a small file in the runner-core data folder naming the Claude Code version. If Claude Code is updated, the record no longer matches and runner-core refuses it until you repeat the checks for the new version.
+It asks you to type `yes`, then writes a small file in the yourcall data folder naming the Claude Code version. If Claude Code is updated, the record no longer matches and yourcall refuses it until you repeat the checks for the new version.
 
 If a check fails, do not record anything. Claude Code stays unusable, and the notes say why.
 

@@ -5,9 +5,9 @@
 const { oneLine, clean } = require('../core/sanitize');
 
 const FIRST_RUN =
-  'runner-core runs a task with an AI agent on this computer; it reads files without asking and writes down everything it does. ' +
+  'yourcall runs a task with an AI agent on this computer; it reads files without asking and writes down everything it does. ' +
   'It will not push, post, delete, pay, send a message or install anything until you type "yes". ' +
-  'To stop it at any time, press Ctrl+C or run `runner-core stop`.';
+  'To stop it at any time, press Ctrl+C or run `yourcall stop`.';
 
 const ISOLATION_LINE =
   'This version cannot keep the agent inside one folder, so it asks you before any command that might change something.';
@@ -20,10 +20,10 @@ const LOCAL_PROVIDER_LINE = 'This agent runs on this computer, so nothing is sen
 
 /** @param {string} folder */
 const dataStatement = (folder) =>
-  'runner-core itself sends nothing anywhere and has no telemetry. ' +
+  'yourcall itself sends nothing anywhere and has no telemetry. ' +
   'The chosen agent sends your task, the files it reads and the results of commands it runs to its provider. ' +
   'A local model sends nothing off the computer. ' +
-  'runner-core does not train on anything and keeps no data outside the run folder. ' +
+  'yourcall does not train on anything and keeps no data outside the run folder. ' +
   `Your run record stays on this computer, in ${folder}.`;
 
 const REASK = 'Please type yes or no, then press Enter.';
@@ -48,10 +48,10 @@ const interruptedStep = (files) =>
 const errorLine = (what, changed, undo) =>
   `Something went wrong: ${oneLine(what)}. ` +
   `What changed: ${changed && changed.length ? changed.join(', ') : 'nothing'}. ` +
-  `To undo: ${undo || 'runner-core cannot undo this yet; the changed files are listed above'}.`;
+  `To undo: ${undo || 'yourcall cannot undo this yet; the changed files are listed above'}.`;
 
 const CREDENTIAL_WARNING =
-  'An agent asked for a password or code. runner-core blocked it. Sign in through the provider\'s own tool instead.';
+  'An agent asked for a password or code. yourcall blocked it. Sign in through the provider\'s own tool instead.';
 
 /** @param {string} text */
 const agentSays = (text) => `Agent says: ${clean(text)}`;
@@ -64,9 +64,9 @@ const ENDED_EARLY = 'The agent ended without saying it was finished.';
 
 /** @param {string} reason */
 const gateBypass = (reason) =>
-  `runner-core stopped the run: ${reason}. This should never happen, so nothing else was allowed to run. The details are in the audit log.`;
+  `yourcall stopped the run: ${reason}. This should never happen, so nothing else was allowed to run. The details are in the audit log.`;
 
-const NEED_SETUP = 'runner-core has not been set up on this computer yet. Run `runner-core setup` first.';
+const NEED_SETUP = 'yourcall has not been set up on this computer yet. Run `yourcall setup` first.';
 
 const adapterRefused = (id, why) => `The agent "${id}" cannot be used: ${why}`;
 
@@ -91,9 +91,9 @@ function describe(s) {
     case 'network':
       return { what: `Connect to the internet (command: ${raw})`, affects: 'It downloads or sends data. Nothing is changed online by a plain download.', undo: 'Yes, easily, for a download: delete the new files.' };
     case 'write_file':
-      return { what: `Change a file: ${raw}`, affects: 'A file in your folder.', undo: 'Partly. runner-core cannot undo this yet; keep your own copy if the file matters.' };
+      return { what: `Change a file: ${raw}`, affects: 'A file in your folder.', undo: 'Partly. yourcall cannot undo this yet; keep your own copy if the file matters.' };
     default:
-      return { what: `Run a command runner-core does not recognize: ${raw}`, affects: 'Unknown. It could change files or send data.', undo: 'Unknown. Treat it as not easily undone.' };
+      return { what: `Run a command yourcall does not recognize: ${raw}`, affects: 'Unknown. It could change files or send data.', undo: 'Unknown. Treat it as not easily undone.' };
   }
 }
 

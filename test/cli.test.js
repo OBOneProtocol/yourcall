@@ -17,7 +17,7 @@ test('about --data prints the data statement text exactly', async (t) => {
   const d = drive(sb.env);
   assert.equal(await main(['about', '--data'], d.io), 0);
   assert.equal(d.text(), msg.dataStatement(sb.home) + '\n');
-  assert.match(d.text(), /^runner-core itself sends nothing anywhere and has no telemetry\. /);
+  assert.match(d.text(), /^yourcall itself sends nothing anywhere and has no telemetry\. /);
   assert.match(d.text(), /the files it reads and the results of commands it runs to its provider\./);
   assert.match(d.text(), new RegExp(`Your run record stays on this computer, in ${sb.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.$`, 'm'));
 });
@@ -32,7 +32,7 @@ test('about shows the first-run text and the isolation line', async (t) => {
 
 test('the bin entry point works and exits with the right code', (t) => {
   const sb = sandbox(t, { setup: false });
-  const bin = path.join(__dirname, '..', 'bin', 'runner-core.js');
+  const bin = path.join(__dirname, '..', 'bin', 'yourcall.js');
   const r = spawnSync(process.execPath, [bin, 'about', '--data'], { env: sb.env, encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.equal(r.stdout, msg.dataStatement(sb.home) + '\n');
@@ -110,7 +110,7 @@ test('run before setup says to run setup', async (t) => {
   const sb = sandbox(t, { setup: false });
   const d = drive(sb.env);
   assert.equal(await main(['run', 'do it'], d.io), 1);
-  assert.match(d.text(), /Run `runner-core setup` first/);
+  assert.match(d.text(), /Run `yourcall setup` first/);
 });
 
 test('run refuses an agent that has not passed its check, naming the reason', async (t) => {

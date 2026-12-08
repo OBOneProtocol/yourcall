@@ -133,7 +133,7 @@ class ClaudeCodeAdapter {
     let spike = null;
     try { spike = JSON.parse(fs.readFileSync(this.spikeFile(), 'utf8')); } catch { /* none */ }
     if (!spike || spike.pause_before_tool_verified !== true) {
-      this.reason = 'runner-core cannot yet make sure Claude Code stops before every action, so it will not start it. The check is described in docs/SPIKE.md.';
+      this.reason = 'yourcall cannot yet make sure Claude Code stops before every action, so it will not start it. The check is described in docs/SPIKE.md.';
       return null;
     }
     if (spike.version !== version) {

@@ -24,7 +24,7 @@ test('file read tools are read-only unless the path is off limits', () => {
   assert.equal(cat(path.join(os.homedir(), '.ssh', 'id_ed25519'), ctx, 'read'), 'unknown');
   assert.equal(cat('.env', ctx, 'read'), 'unknown');
   assert.equal(cat('.env.local', ctx, 'read'), 'unknown');
-  assert.equal(cat('runner-core.policy.json', ctx, 'read'), 'unknown');
+  assert.equal(cat('yourcall.policy.json', ctx, 'read'), 'unknown');
   assert.equal(cat('x.txt', ctx, 'write'), 'write_file');
 });
 

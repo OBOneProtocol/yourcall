@@ -1,6 +1,6 @@
-# runner-core
+# yourcall
 
-runner-core runs one task on one coding agent and keeps you in charge. The agent does the work. runner-core sits between you and the agent, and it is the part that can say "wait".
+yourcall runs one task on one coding agent and keeps you in charge. The agent does the work. yourcall sits between you and the agent, and it is the part that can say "wait".
 
 Every step the agent wants to take is checked first. Reading files is allowed. Anything that could change something, send something, or cost something stops and waits for you to type `yes`. Everything that happens is written down in a log you can read afterwards.
 
@@ -18,11 +18,11 @@ How the asking works:
 - With no terminal to ask on, every question is answered `no`.
 - An approval covers one step, once. It is tied to the exact command that was shown.
 
-It also never asks for a password or code inside the chat. If an agent asks for one, runner-core drops the message and tells you to sign in through the provider's own tool.
+It also never asks for a password or code inside the chat. If an agent asks for one, yourcall drops the message and tells you to sign in through the provider's own tool.
 
 ## How to stop it
 
-- Press Ctrl+C, or run `runner-core stop` from another terminal.
+- Press Ctrl+C, or run `yourcall stop` from another terminal.
 - Anything waiting for your answer is closed as declined, and that step does not run.
 - The agent's whole process tree is ended within 5 seconds, or killed.
 - At the end it tells you how many steps finished and lists any files a half-finished step touched.
@@ -33,17 +33,17 @@ You need Node.js 22 or newer.
 
 ```
 git clone <this repository>
-cd runner-core
+cd yourcall
 npm link
 ```
 
-`npm link` puts `runner-core` on your path. You can also run `node bin/runner-core.js` directly. Nothing else gets installed, because there are no dependencies.
+`npm link` puts `yourcall` on your path. You can also run `node bin/yourcall.js` directly. Nothing else gets installed, because there are no dependencies.
 
 ## Quick start
 
 ```
-runner-core setup
-runner-core run "help me understand this repo" --dir /path/to/folder
+yourcall setup
+yourcall run "help me understand this repo" --dir /path/to/folder
 ```
 
 `setup` asks three questions: which agent, which folder, and whether to keep the safe defaults. For a repository you do not have yet, use `--repo https://github.com/someone/project` and it makes a new folder for it. The first walkthrough is in [docs/FIRST-RUN.md](docs/FIRST-RUN.md).
@@ -52,37 +52,37 @@ Other commands:
 
 | Command | What it does |
 |---|---|
-| `runner-core feed [run]` | one line per thing that happened; `--detail 14` shows entry 14 in full |
-| `runner-core audit verify` | checks the approval record and reports the first bad line |
-| `runner-core policy check [file]` | checks a policy file |
-| `runner-core about` | the three-sentence summary; `about --data` says what data goes where |
-| `runner-core adapters` | which agents can be used, and why not if one cannot |
+| `yourcall feed [run]` | one line per thing that happened; `--detail 14` shows entry 14 in full |
+| `yourcall audit verify` | checks the approval record and reports the first bad line |
+| `yourcall policy check [file]` | checks a policy file |
+| `yourcall about` | the three-sentence summary; `about --data` says what data goes where |
+| `yourcall adapters` | which agents can be used, and why not if one cannot |
 
 Add `--plain` (or set `NO_COLOR`) for output with no styling.
 
 ## What gets written down, and where
 
-Your run record stays on this computer, in the user data folder (`~/Library/Application Support/runner-core` on macOS, `$XDG_DATA_HOME/runner-core` on Linux, `%APPDATA%\runner-core` on Windows). Set `RUNNER_HOME` to use another folder. The record lives outside the folder the agent works in.
+Your run record stays on this computer, in the user data folder (`~/Library/Application Support/yourcall` on macOS, `$XDG_DATA_HOME/yourcall` on Linux, `%APPDATA%\yourcall` on Windows). Set `YOURCALL_HOME` to use another folder. The record lives outside the folder the agent works in.
 
 - `feed.jsonl` for each run: what happened, in plain words.
 - `audit.jsonl`: every question shown and every answer, chained with an HMAC so edits and deletions are detected. Only the running process writes it.
 - The policy and the key used to seal the audit log.
 
-runner-core sends nothing anywhere and has no telemetry. The agent you choose sends your task, the files it reads and the results of commands to its provider. Before the first run, the screen names that provider.
+yourcall sends nothing anywhere and has no telemetry. The agent you choose sends your task, the files it reads and the results of commands to its provider. Before the first run, the screen names that provider.
 
 ## The policy file
 
-`runner-core.policy.json` lists which kinds of step ask (`ask`) or are refused outright (`deny`). With no file, everything asks. Anything other than `ask` or `deny` is an error, so a gate cannot be switched off. A policy file found in the project folder is only a proposal: the next run shows you the differences and needs a typed `yes` before it is used.
+`yourcall.policy.json` lists which kinds of step ask (`ask`) or are refused outright (`deny`). With no file, everything asks. Anything other than `ask` or `deny` is an error, so a gate cannot be switched off. A policy file found in the project folder is only a proposal: the next run shows you the differences and needs a typed `yes` before it is used.
 
 ## Limits
 
 Please read these.
 
-- **Stage 1 has no OS sandbox.** runner-core cannot keep the agent inside one folder. Path rules are checked by runner-core before it asks, not enforced by the operating system. A command you approve can touch anything your account can touch. That is why every command outside a short read-only list asks first.
+- **Stage 1 has no OS sandbox.** yourcall cannot keep the agent inside one folder. Path rules are checked by yourcall before it asks, not enforced by the operating system. A command you approve can touch anything your account can touch. That is why every command outside a short read-only list asks first.
 - The audit log's seal key is stored on the same computer. It catches accidents and casual edits. A hostile process running as you could read the key. The sandbox in a later stage is what addresses that.
-- The Claude Code adapter is built against its documented pre-tool hook but is switched off until the manual check in [docs/SPIKE.md](docs/SPIKE.md) has been run and recorded. Until then `runner-core adapters` reports it as not usable. Nothing in this repository has been run against a real Claude Code session.
+- The Claude Code adapter is built against its documented pre-tool hook but is switched off until the manual check in [docs/SPIKE.md](docs/SPIKE.md) has been run and recorded. Until then `yourcall adapters` reports it as not usable. Nothing in this repository has been run against a real Claude Code session.
 - Windows paths (named pipes, `taskkill`, the fsync fallback) are written but have not been run on Windows.
-- No hand off, resume or undo yet. Edits are asked about as file changes and the prompt says plainly that they cannot be undone by runner-core.
+- No hand off, resume or undo yet. Edits are asked about as file changes and the prompt says plainly that they cannot be undone by yourcall.
 - One run at a time.
 - Masking covers the plain, base64 and URL-encoded forms of known secrets, as whole values. It cannot catch a secret that has been split up, encrypted or re-encoded some other way.
 

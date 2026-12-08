@@ -12,7 +12,7 @@ const { drive } = require('../test-support/cli');
 function fakeEnv(sb, script) {
   const file = path.join(sb.root, 'script.json');
   fs.writeFileSync(file, JSON.stringify(script));
-  return { ...sb.env, RUNNER_ALLOW_FAKE: '1', RUNNER_FAKE_SCRIPT: file };
+  return { ...sb.env, YOURCALL_ALLOW_FAKE: '1', YOURCALL_FAKE_SCRIPT: file };
 }
 
 test('exit scenario shape: help me understand this repo (clone asks, reads do not, stop is available)', async (t) => {
@@ -84,7 +84,7 @@ test('a repository address makes a new folder and tells the agent to clone it fi
   const env = fakeEnv(sb, [{ finish: 'done' }]);
   const d = drive(env, [], { cwd: sb.root });
   assert.equal(await main(['run', 'help me understand this repo', '--repo', 'https://github.com/team/app.git', '--adapter', 'fake'], d.io), 0, d.text());
-  assert.ok(fs.statSync(path.join(sb.root, 'runner-core-app')).isDirectory());
+  assert.ok(fs.statSync(path.join(sb.root, 'yourcall-app')).isDirectory());
   const bad = drive(env, [], { cwd: sb.root });
   assert.equal(await main(['run', 'x', '--repo', 'https://x; rm -rf /', '--adapter', 'fake'], bad.io), 1);
   assert.match(bad.text(), /does not look right/);

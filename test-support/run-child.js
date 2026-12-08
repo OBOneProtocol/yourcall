@@ -37,7 +37,7 @@ if (mode === 'gate') {
 }
 
 const run = new Run({
-  home, adapter, task: 'child task', workdir, env: { PATH: process.env.PATH, RUNNER_HOME: home },
+  home, adapter, task: 'child task', workdir, env: { PATH: process.env.PATH, YOURCALL_HOME: home },
   interactive: true, handleSignals: true, stopGraceMs: 1000,
   hooks: { prompt, out: (s) => say(`OUT ${s}`) },
 });

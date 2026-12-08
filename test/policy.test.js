@@ -27,7 +27,7 @@ test('invalid values, allow, bad JSON and unknown settings are load errors', () 
 });
 
 test('a missing file means the built-in default', () => {
-  assert.deepEqual(policy.loadFile('/nonexistent/runner-core.policy.json'), policy.defaultPolicy());
+  assert.deepEqual(policy.loadFile('/nonexistent/yourcall.policy.json'), policy.defaultPolicy());
 });
 
 test('loosen entries are exact; wildcards and never-loosen categories are refused', () => {
@@ -81,7 +81,7 @@ test('a loosened exact command skips the question and is logged; never-loosen st
 });
 
 async function runWithPolicyFile(sb, text, answer) {
-  fs.writeFileSync(path.join(sb.workdir, 'runner-core.policy.json'), text);
+  fs.writeFileSync(path.join(sb.workdir, 'yourcall.policy.json'), text);
   const prompt = new StubPrompt();
   prompt.confirmAnswer = answer;
   const run = new Run({
@@ -132,7 +132,7 @@ test('an invalid policy file stops the run with a plain message', async (t) => {
 
 test('a policy file changed mid-run is ignored and logged', async (t) => {
   const sb = sandbox(t);
-  const file = path.join(sb.workdir, 'runner-core.policy.json');
+  const file = path.join(sb.workdir, 'yourcall.policy.json');
   fs.writeFileSync(file, JSON.stringify({ version: 1 }));
   const adapter = new FakeAdapter([
     { step: { tool: 'shell', raw: 'ls' }, run: () => fs.writeFileSync(file, JSON.stringify({ version: 1, gates: { push: 'deny' } })) },

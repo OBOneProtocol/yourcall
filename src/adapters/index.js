@@ -5,7 +5,7 @@ const { FakeAdapter } = require('./fake');
 
 /** Ids a person can choose. The scripted test adapter is only listed when allowed. */
 function listIds(env = process.env) {
-  return env.RUNNER_ALLOW_FAKE === '1' ? ['claude-code', 'fake'] : ['claude-code'];
+  return env.YOURCALL_ALLOW_FAKE === '1' ? ['claude-code', 'fake'] : ['claude-code'];
 }
 
 /**

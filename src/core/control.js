@@ -16,7 +16,7 @@ const { mkdirPrivate } = require('./paths');
  */
 function newAddress(runId) {
   if (process.platform === 'win32') {
-    return { address: `\\\\.\\pipe\\runner-core-${runId}-${crypto.randomBytes(6).toString('hex')}`, dir: null };
+    return { address: `\\\\.\\pipe\\yourcall-${runId}-${crypto.randomBytes(6).toString('hex')}`, dir: null };
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-'));
   fs.chmodSync(dir, 0o700);

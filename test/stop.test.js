@@ -47,7 +47,7 @@ test('SIGINT while a gate is pending: the run ends, the gated step never runs, s
   assert.ok(!fs.existsSync(sb.l.auditLock), 'the lock is released');
 });
 
-test('`runner-core stop` asks the run process to stop; stop itself writes nothing to the audit log', posixOnly, async (t) => {
+test('`yourcall stop` asks the run process to stop; stop itself writes nothing to the audit log', posixOnly, async (t) => {
   const sb = sandbox(t);
   const c = startChild(t, sb, 'gate');
   assert.ok(await c.ready(), c.output());

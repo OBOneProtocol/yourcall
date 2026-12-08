@@ -215,7 +215,7 @@ function classify(step, ctx) {
     case 'shell':
       break;
     default:
-      return unknown('not a kind of step runner-core knows');
+      return unknown('not a kind of step yourcall knows');
   }
 
   const tokens = tokenize(raw);

@@ -15,7 +15,7 @@ const { Prompt, controllingTerminal } = require('./prompt');
 const { runSetup } = require('./setup');
 
 const HELP = [
-  'Usage: runner-core <command>',
+  'Usage: yourcall <command>',
   '',
   '  setup                         three questions, then you are ready',
   '  run "<task>" [--dir <folder>] [--repo <address>] [--adapter <name>]',
@@ -81,7 +81,7 @@ async function main(argv, ioIn = {}) {
         return cmd === undefined ? 1 : 0;
       case 'about':
         if (flags.data) out(msg.dataStatement(home));
-        else { out(msg.FIRST_RUN); out(msg.ISOLATION_LINE); out(); out(`Data: run \`runner-core about --data\`.`); }
+        else { out(msg.FIRST_RUN); out(msg.ISOLATION_LINE); out(); out(`Data: run \`yourcall about --data\`.`); }
         return 0;
       case 'adapters':
         return await cmdAdapters(io, l, flags, out, err);
@@ -94,10 +94,10 @@ async function main(argv, ioIn = {}) {
       case 'feed':
         return cmdFeed(l, pos, flags, out, err);
       case 'policy':
-        if (pos[0] !== 'check') { err('Usage: runner-core policy check [<file>]'); return 1; }
+        if (pos[0] !== 'check') { err('Usage: yourcall policy check [<file>]'); return 1; }
         return cmdPolicyCheck(io, l, pos[1], out, err);
       case 'audit':
-        if (pos[0] !== 'verify') { err('Usage: runner-core audit verify'); return 1; }
+        if (pos[0] !== 'verify') { err('Usage: yourcall audit verify'); return 1; }
         return cmdAuditVerify(l, out, err);
       default:
         err(`Unknown command: ${cmd}`);
@@ -109,7 +109,7 @@ async function main(argv, ioIn = {}) {
       err(e.message);
       return 1;
     }
-    err(`runner-core hit a problem it did not expect: ${e && e.message ? e.message : e}`);
+    err(`yourcall hit a problem it did not expect: ${e && e.message ? e.message : e}`);
     return 1;
   }
 }
@@ -144,7 +144,7 @@ async function cmdAdapters(io, l, flags, out, err) {
 async function cmdSetup(io, home, flags, out, err) {
   const prompt = makePrompt(io, flags);
   const res = await runSetup({ home, prompt, out, agents: adapters.listIds(io.env), cwd: io.cwd });
-  if (res.ok) out('Next: run `runner-core run "help me understand this folder"`.');
+  if (res.ok) out('Next: run `yourcall run "help me understand this folder"`.');
   return res.ok ? 0 : 1;
 }
 
@@ -156,16 +156,16 @@ function repoName(url) {
 
 async function cmdRun(io, l, home, pos, flags, out, err) {
   const task = pos.join(' ').trim();
-  if (!task) { err('Tell me the task: runner-core run "help me understand this folder"'); return 1; }
+  if (!task) { err('Tell me the task: yourcall run "help me understand this folder"'); return 1; }
   if (!fs.existsSync(l.key)) { err(msg.NEED_SETUP); return 1; }
   let config = {};
   try { config = JSON.parse(fs.readFileSync(l.config, 'utf8')); } catch { /* none */ }
 
   const id = flags.adapter || config.adapter || 'claude-code';
-  if (!adapters.listIds(io.env).includes(id)) { err(`"${id}" is not an agent runner-core knows. Run \`runner-core adapters\`.`); return 1; }
+  if (!adapters.listIds(io.env).includes(id)) { err(`"${id}" is not an agent yourcall knows. Run \`yourcall adapters\`.`); return 1; }
   let script;
   if (id === 'fake') {
-    try { script = JSON.parse(fs.readFileSync(io.env.RUNNER_FAKE_SCRIPT || '', 'utf8')); } catch { err('The scripted adapter needs RUNNER_FAKE_SCRIPT.'); return 1; }
+    try { script = JSON.parse(fs.readFileSync(io.env.YOURCALL_FAKE_SCRIPT || '', 'utf8')); } catch { err('The scripted adapter needs YOURCALL_FAKE_SCRIPT.'); return 1; }
   }
   const adapter = adapters.create(id, { home, env: io.env, script });
 
@@ -174,7 +174,7 @@ async function cmdRun(io, l, home, pos, flags, out, err) {
   if (flags.repo) {
     const url = String(flags.repo);
     if (!/^(https:\/\/|git@)[\w.@:/~-]+$/.test(url)) { err('That repository address does not look right. Use an https:// address.'); return 1; }
-    workdir = path.join(io.cwd, `runner-core-${repoName(url)}`);
+    workdir = path.join(io.cwd, `yourcall-${repoName(url)}`);
     if (fs.existsSync(workdir) && fs.readdirSync(workdir).length) { err(`${workdir} already has files in it. Pick another folder with --dir, or move it away.`); return 1; }
     fs.mkdirSync(workdir, { recursive: true });
     fullTask = `${task}\n\nThe repository is at ${url}. Clone it into the current folder first.`;
@@ -183,7 +183,7 @@ async function cmdRun(io, l, home, pos, flags, out, err) {
   const prompt = makePrompt(io, flags);
   const interactive = prompt.isTTY;
   if (!interactive) out('There is no terminal to ask you on, so every step that needs your approval will be declined.');
-  const secrets = (io.env.RUNNER_NAMED_SECRETS || '').split('\n').filter(Boolean);
+  const secrets = (io.env.YOURCALL_NAMED_SECRETS || '').split('\n').filter(Boolean);
 
   const run = new Run({
     home, adapter, task: fullTask, workdir, env: io.env, interactive, handleSignals: io.handleSignals,
@@ -236,7 +236,7 @@ async function cmdStop(io, l, pos, out, err) {
       while (Date.now() < until) {
         try {
           const now = JSON.parse(fs.readFileSync(f.runJson, 'utf8'));
-          if (now.status !== 'running' && now.status !== 'stopping') { out(`${id} is ${now.status}. See \`runner-core feed ${id}\`.`); return 0; }
+          if (now.status !== 'running' && now.status !== 'stopping') { out(`${id} is ${now.status}. See \`yourcall feed ${id}\`.`); return 0; }
         } catch { /* keep waiting */ }
         if (!pidAlive(j.pid)) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -265,7 +265,7 @@ function cmdFeed(l, pos, flags, out, err) {
 }
 
 function cmdPolicyCheck(io, l, file, out, err) {
-  const target = file ? path.resolve(io.cwd, file) : fs.existsSync(path.join(io.cwd, 'runner-core.policy.json')) ? path.join(io.cwd, 'runner-core.policy.json') : l.policy;
+  const target = file ? path.resolve(io.cwd, file) : fs.existsSync(path.join(io.cwd, 'yourcall.policy.json')) ? path.join(io.cwd, 'yourcall.policy.json') : l.policy;
   if (!fs.existsSync(target)) { out(`No policy file at ${target}. The built-in default applies: every kind of risky step asks first.`); return 0; }
   try {
     const p = policyLib.loadFile(target);

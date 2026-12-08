@@ -68,7 +68,7 @@ async function runSetup(o) {
   atomicWrite(l.config, JSON.stringify(config, null, 2) + '\n');
   o.out(`Saved. Your settings are in ${l.home}.`);
   if (!keep) {
-    o.out(`The safe defaults stay on for now. To change them, edit ${l.policy} and run \`runner-core policy check\`. The next run will show you the change and ask you to confirm it.`);
+    o.out(`The safe defaults stay on for now. To change them, edit ${l.policy} and run \`yourcall policy check\`. The next run will show you the change and ask you to confirm it.`);
   }
   return { ok: true, config };
 }

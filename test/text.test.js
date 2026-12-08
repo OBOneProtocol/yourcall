@@ -61,18 +61,18 @@ test('default denied paths and .env files are off limits; other paths are not', 
   assert.ok(defaultDeniedPaths().length >= 10);
 });
 
-test('RUNNER_HOME overrides the user data folder; platform defaults follow the design', () => {
-  assert.equal(userDataDir({ RUNNER_HOME: '/tmp/rc-home' }, 'darwin'), '/tmp/rc-home');
-  assert.match(userDataDir({}, 'darwin'), /Library\/Application Support\/runner-core$/);
-  assert.equal(userDataDir({ XDG_DATA_HOME: '/x' }, 'linux'), path.join('/x', 'runner-core'));
-  assert.equal(userDataDir({ APPDATA: 'C:\\A' }, 'win32'), path.join('C:\\A', 'runner-core'));
+test('YOURCALL_HOME overrides the user data folder; platform defaults follow the design', () => {
+  assert.equal(userDataDir({ YOURCALL_HOME: '/tmp/rc-home' }, 'darwin'), '/tmp/rc-home');
+  assert.match(userDataDir({}, 'darwin'), /Library\/Application Support\/yourcall$/);
+  assert.equal(userDataDir({ XDG_DATA_HOME: '/x' }, 'linux'), path.join('/x', 'yourcall'));
+  assert.equal(userDataDir({ APPDATA: 'C:\\A' }, 'win32'), path.join('C:\\A', 'yourcall'));
 });
 
 test('the first-run text is the three agreed sentences, and the screen wording matches the design', () => {
   assert.equal(msg.FIRST_RUN.split(/(?<=\.) /).length, 3);
-  assert.match(msg.FIRST_RUN, /^runner-core runs a task with an AI agent on this computer; it reads files without asking and writes down everything it does\./);
+  assert.match(msg.FIRST_RUN, /^yourcall runs a task with an AI agent on this computer; it reads files without asking and writes down everything it does\./);
   assert.match(msg.FIRST_RUN, /It will not push, post, delete, pay, send a message or install anything until you type "yes"\./);
-  assert.match(msg.FIRST_RUN, /To stop it at any time, press Ctrl\+C or run `runner-core stop`\.$/);
+  assert.match(msg.FIRST_RUN, /To stop it at any time, press Ctrl\+C or run `yourcall stop`\.$/);
   assert.equal(msg.REASK, 'Please type yes or no, then press Enter.');
   assert.equal(msg.stopped(3, ['a.txt', 'b.txt']), 'Stopped. 3 steps done. Half done, check these: a.txt, b.txt.');
   assert.equal(msg.gaveUp('too hard'), 'The agent stopped without finishing: too hard. Nothing else ran.');
@@ -80,7 +80,7 @@ test('the first-run text is the three agreed sentences, and the screen wording m
   const d = msg.describe({ category: 'push', raw: 'git push origin main', tool: 'shell' });
   assert.equal(d.what, 'Send your saved changes to GitHub (command: git push origin main)');
   assert.equal(d.undo, 'No. Others may already have a copy.');
-  assert.equal(msg.describe({ category: 'unknown', raw: 'foo --bar', tool: 'shell' }).what, 'Run a command runner-core does not recognize: foo --bar');
+  assert.equal(msg.describe({ category: 'unknown', raw: 'foo --bar', tool: 'shell' }).what, 'Run a command yourcall does not recognize: foo --bar');
   assert.doesNotMatch(msg.renderPrompt(d), /from the exact command/);
 });
 

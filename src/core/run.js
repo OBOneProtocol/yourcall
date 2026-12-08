@@ -189,7 +189,7 @@ class Run {
       this.policyHash = policyLib.hashPolicy(this.policy);
       return;
     }
-    const inWorkdir = path.join(this.o.workdir, 'runner-core.policy.json');
+    const inWorkdir = path.join(this.o.workdir, 'yourcall.policy.json');
     const source = fs.existsSync(inWorkdir) ? inWorkdir : fs.existsSync(this.l.policy) ? this.l.policy : null;
     this.policyFile = source;
     let candidate;
@@ -382,7 +382,7 @@ class Run {
       case 'error': return this._error(ev);
       case 'finished': return this._finished(ev);
       default:
-        this._feed('runner', 'The agent sent something runner-core does not understand. It was ignored', 'failed');
+        this._feed('runner', 'The agent sent something yourcall does not understand. It was ignored', 'failed');
         return undefined;
     }
   }

@@ -18,7 +18,7 @@ function output(child) {
 test('the environment is scrubbed: only named variables pass, secrets only via the one authVar', () => {
   const parent = {
     PATH: '/bin', HOME: '/home/x', LANG: 'en_US', LC_ALL: 'C', GH_TOKEN: 'a', MY_KEY: 'b', DB_SECRET: 'c',
-    AWS_ACCESS_KEY_ID: 'd', RANDOM_VAR: 'e', ANTHROPIC_API_KEY: 'api', RUNNER_HOME: '/h',
+    AWS_ACCESS_KEY_ID: 'd', RANDOM_VAR: 'e', ANTHROPIC_API_KEY: 'api', YOURCALL_HOME: '/h',
   };
   const env = scrubEnv(parent, { authVar: 'ANTHROPIC_API_KEY', extra: { GIT_CONFIG_COUNT: '2' } });
   assert.deepEqual(Object.keys(env).sort(), ['ANTHROPIC_API_KEY', 'GIT_CONFIG_COUNT', 'HOME', 'LANG', 'LC_ALL', 'PATH']);

@@ -14,7 +14,7 @@ const STDIN_TIMEOUT_MS = 10000;
 const MAX_INPUT = 5 * 1024 * 1024;
 
 function refuse(reason) {
-  process.stderr.write(`runner-core refused this tool call: ${reason}\n`);
+  process.stderr.write(`yourcall refused this tool call: ${reason}\n`);
   process.exit(2);
 }
 
@@ -40,7 +40,7 @@ function ask(address, message) {
     const sock = net.connect(address);
     let buf = '';
     let connected = false;
-    const timer = setTimeout(() => { if (!connected) { sock.destroy(); reject(new Error('could not reach runner-core')); } }, CONNECT_TIMEOUT_MS);
+    const timer = setTimeout(() => { if (!connected) { sock.destroy(); reject(new Error('could not reach yourcall')); } }, CONNECT_TIMEOUT_MS);
     sock.setEncoding('utf8');
     sock.on('connect', () => { connected = true; clearTimeout(timer); sock.write(JSON.stringify(message) + '\n'); });
     sock.on('data', (d) => {
@@ -49,7 +49,7 @@ function ask(address, message) {
       if (i >= 0) { try { resolve(JSON.parse(buf.slice(0, i))); } catch (e) { reject(e); } sock.destroy(); }
     });
     sock.on('error', reject);
-    sock.on('close', () => reject(new Error('runner-core closed the connection without an answer')));
+    sock.on('close', () => reject(new Error('yourcall closed the connection without an answer')));
   });
 }
 
@@ -65,7 +65,7 @@ async function main() {
   try { reply = await ask(address, { type: 'hook', token, input }); } catch (e) { return refuse(e.message); }
   if (reply && reply.ok === true && reply.decision === 'approved') {
     process.stdout.write(JSON.stringify({
-      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'A person approved this step in runner-core.' },
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'A person approved this step in yourcall.' },
     }) + '\n');
     process.exit(0);
   }

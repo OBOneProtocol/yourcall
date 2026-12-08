@@ -8,7 +8,7 @@ const { layout, mkdirPrivate } = require('../src/core/paths');
 const policyLib = require('../src/core/policy');
 const { writeConfirmedPolicy } = require('../src/cli/setup');
 
-/** A temp RUNNER_HOME and workdir, with a key and the default policy confirmed. */
+/** A temp YOURCALL_HOME and workdir, with a key and the default policy confirmed. */
 function sandbox(t, opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-t-'));
   const home = path.join(root, 'home');
@@ -21,7 +21,7 @@ function sandbox(t, opts = {}) {
     writeConfirmedPolicy(home, opts.policy || policyLib.defaultPolicy());
   }
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, RUNNER_HOME: home, ...(opts.env || {}) };
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, YOURCALL_HOME: home, ...(opts.env || {}) };
   return { root, home, workdir, l, env };
 }
 

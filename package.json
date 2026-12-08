@@ -1,11 +1,11 @@
 {
-  "name": "runner-core",
+  "name": "yourcall",
   "version": "0.1.0",
   "description": "Runs one task on one coding agent and keeps a person in charge.",
   "license": "Apache-2.0",
   "private": true,
   "type": "commonjs",
-  "bin": { "runner-core": "bin/runner-core.js" },
+  "bin": { "yourcall": "bin/yourcall.js" },
   "engines": { "node": ">=22" },
   "files": ["bin", "src", "docs", "LICENSE", "README.md"],
   "scripts": { "test": "node --test" }

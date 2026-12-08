@@ -55,7 +55,7 @@ class Feed {
 
   /** One plain line. @param {{n: number, t: string, who: string, what: string, result: string}} e */
   static formatLine(e) {
-    const who = e.who === 'person' ? 'You' : e.who === 'agent' ? 'Agent' : 'runner-core';
+    const who = e.who === 'person' ? 'You' : e.who === 'agent' ? 'Agent' : 'yourcall';
     return `${String(e.n).padStart(3)}  ${e.t.slice(11, 19)}  ${who}: ${e.what} (${e.result})`;
   }
 

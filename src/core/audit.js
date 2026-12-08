@@ -25,7 +25,7 @@ function macOf(key, prev, body) {
 /** Read the audit key. Created once, at setup. @param {string} keyFile */
 function readKey(keyFile) {
   try { return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex'); } catch (e) {
-    throw new AuditError(`The audit key is missing (${keyFile}). Run \`runner-core setup\`.`);
+    throw new AuditError(`The audit key is missing (${keyFile}). Run \`yourcall setup\`.`);
   }
 }
 
@@ -103,7 +103,7 @@ class Audit {
         if (e.code !== 'EEXIST') throw e;
         let pid = NaN;
         try { pid = Number(fs.readFileSync(lockFile, 'utf8').trim()); } catch { /* vanished: retry */ }
-        if (pidAlive(pid)) throw new AuditLockedError(`Another runner-core run is using the audit log (process ${pid}).`);
+        if (pidAlive(pid)) throw new AuditLockedError(`Another yourcall run is using the audit log (process ${pid}).`);
         try { fs.unlinkSync(lockFile); } catch { /* retry */ }
       }
     }
@@ -153,7 +153,7 @@ class Audit {
     }
     const v = verify(l.audit, this.key);
     if (!v.ok) {
-      throw new AuditCorruptError(`The audit log has a problem at line ${v.line}: ${v.reason}. Run \`runner-core audit verify\` and look at it before starting again.`);
+      throw new AuditCorruptError(`The audit log has a problem at line ${v.line}: ${v.reason}. Run \`yourcall audit verify\` and look at it before starting again.`);
     }
     this.n = v.lastN;
     this.lastMac = v.lastMac;

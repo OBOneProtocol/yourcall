@@ -5,16 +5,16 @@ const os = require('node:os');
 const path = require('node:path');
 
 /**
- * The user data folder. RUNNER_HOME overrides it (tests, portable use).
+ * The user data folder. YOURCALL_HOME overrides it (tests, portable use).
  * @param {Record<string,string|undefined>} [env]
  * @param {string} [platform]
  */
 function userDataDir(env = process.env, platform = process.platform) {
-  if (env.RUNNER_HOME) return path.resolve(env.RUNNER_HOME);
+  if (env.YOURCALL_HOME) return path.resolve(env.YOURCALL_HOME);
   const home = os.homedir();
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'runner-core');
-  if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'runner-core');
-  return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'runner-core');
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'yourcall');
+  if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'yourcall');
+  return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'yourcall');
 }
 
 /** @param {string} home */
@@ -127,7 +127,7 @@ function realOrResolved(p) {
 function isDeniedPath(p, ctx) {
   const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
   const base = path.basename(abs);
-  if (base === '.env' || base.startsWith('.env.') || base === 'runner-core.policy.json') return true;
+  if (base === '.env' || base.startsWith('.env.') || base === 'yourcall.policy.json') return true;
   const list = [...defaultDeniedPaths(), ...(ctx.denied || [])];
   if (ctx.runnerHome) list.push(ctx.runnerHome);
   for (const d of list) {

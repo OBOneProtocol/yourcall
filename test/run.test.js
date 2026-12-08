@@ -271,7 +271,7 @@ test('a credential request is dropped, warned about and logged', async (t) => {
     { finish: 'done' },
   ]);
   await run.start();
-  const warn = 'An agent asked for a password or code. runner-core blocked it. Sign in through the provider\'s own tool instead.';
+  const warn = 'An agent asked for a password or code. yourcall blocked it. Sign in through the provider\'s own tool instead.';
   assert.equal(lines.filter((l) => l === warn).length, 2);
   assert.ok(!lines.some((l) => l.includes('enter your password')));
   assert.ok(lines.includes('Agent says: I read the password module and it looks fine.'));
@@ -300,7 +300,7 @@ test('first-run text is shown once', async (t) => {
   await a.run.start();
   const b = makeRun(sb, [{ finish: 'done' }]);
   await b.run.start();
-  const first = (ls) => ls.some((l) => l.startsWith('runner-core runs a task with an AI agent on this computer; it reads files without asking'));
+  const first = (ls) => ls.some((l) => l.startsWith('yourcall runs a task with an AI agent on this computer; it reads files without asking'));
   assert.ok(first(a.lines));
   assert.ok(!first(b.lines));
 });
@@ -344,7 +344,7 @@ test('an error event shows what went wrong, what changed and how to undo', async
   const { run, lines } = makeRun(sb, [{ error: { what: 'disk full', changed: ['a.txt'], recoverable: false } }, { finish: 'done' }]);
   const r = await run.start();
   assert.equal(r.status, 'failed');
-  assert.ok(lines.includes('Something went wrong: disk full. What changed: a.txt. To undo: runner-core cannot undo this yet; the changed files are listed above.'));
+  assert.ok(lines.includes('Something went wrong: disk full. What changed: a.txt. To undo: yourcall cannot undo this yet; the changed files are listed above.'));
 });
 
 test('a run left running after a crash is marked interrupted at the next start', async (t) => {
@@ -361,5 +361,5 @@ test('a run left running after a crash is marked interrupted at the next start',
 test('the run refuses to start before setup', async (t) => {
   const sb = sandbox(t, { setup: false });
   const { run } = makeRun(sb, [{ finish: 'done' }]);
-  await assert.rejects(run.start(), /runner-core setup/);
+  await assert.rejects(run.start(), /yourcall setup/);
 });

@@ -47,7 +47,7 @@ test('the fake adapter follows the contract and detects as local', async () => {
 
 test('the registry lists claude-code, and the scripted adapter only when allowed', () => {
   assert.deepEqual(adapters.listIds({}), ['claude-code']);
-  assert.deepEqual(adapters.listIds({ RUNNER_ALLOW_FAKE: '1' }), ['claude-code', 'fake']);
+  assert.deepEqual(adapters.listIds({ YOURCALL_ALLOW_FAKE: '1' }), ['claude-code', 'fake']);
 });
 
 test('tool calls are normalized from the tool name and input only', () => {
@@ -200,7 +200,7 @@ test('end to end with a stand-in agent: approve runs the step, decline never doe
   assert.ok(!rep.args.some((a) => a.includes('help me')), 'the task must not be in the arguments');
   assert.equal(rep.env.SOME_API_TOKEN, undefined);
   assert.equal(rep.env.ANTHROPIC_API_KEY, 'the-one-auth-var-456');
-  assert.equal(rep.env.RUNNER_HOME, undefined);
+  assert.equal(rep.env.YOURCALL_HOME, undefined);
   assert.equal(rep.env.GIT_CONFIG_COUNT, '2');
   assert.ok(!JSON.stringify(rep.env).includes('.sock'));
   assert.ok(!JSON.stringify(rep.args).includes('.sock'));
