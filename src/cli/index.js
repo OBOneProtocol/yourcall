@@ -116,7 +116,7 @@ async function main(argv, ioIn = {}) {
 
 function makePrompt(io, flags) {
   const t = io.terminal ? io.terminal() : { input: null, isTTY: false };
-  return new Prompt({ input: t.input, output: io.stdout, isTTY: t.isTTY, plain: Boolean(flags.plain), env: io.env });
+  return new Prompt({ input: t.input, output: io.stdout, isTTY: t.isTTY, plain: Boolean(flags.plain), env: io.env, quietMs: io.quietMs });
 }
 
 async function cmdAdapters(io, l, flags, out, err) {

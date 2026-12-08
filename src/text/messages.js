@@ -2,7 +2,7 @@
 
 // Every user-facing string lives here. Plain words, no jargon.
 
-const { oneLine, clean } = require('../core/sanitize');
+const { oneLine, clean, visibleOneLine, displayName } = require('../core/sanitize');
 
 const FIRST_RUN =
   'yourcall runs a task with an AI agent on this computer; it reads files without asking and writes down everything it does. ' +
@@ -36,6 +36,8 @@ const declineLimit = (task) =>
   `You have said no 3 times. You asked: "${oneLine(task)}". Type continue, change or stop.`;
 const DECLINE_REASK = 'Please type continue, change or stop, then press Enter.';
 
+const DETACHED_NOTE =
+  'yourcall ends everything the agent started directly. If a command you approved started something in the background on its own, it may still be running.';
 const STOPPING = 'Stopping. Nothing new will start. This takes up to 5 seconds.';
 /** @param {number} n @param {string[]} files */
 const stopped = (n, files) =>
@@ -90,8 +92,12 @@ function describe(s) {
       return { what: `Install software (command: ${raw})`, affects: 'Programs on this computer. It can run code from the internet.', undo: 'Partly. You can usually uninstall it, but it may have changed other things.' };
     case 'network':
       return { what: `Connect to the internet (command: ${raw})`, affects: 'It downloads or sends data. Nothing is changed online by a plain download.', undo: 'Yes, easily, for a download: delete the new files.' };
-    case 'write_file':
-      return { what: `Change a file: ${raw}`, affects: 'A file in your folder.', undo: 'Partly. yourcall cannot undo this yet; keep your own copy if the file matters.' };
+    case 'write_file': {
+      const lines = String(s.raw).split('\n').map((l) => visibleOneLine(l));
+      const outside = s.outside ? ' (outside your folder)' : '';
+      const detail = lines.slice(1).filter(Boolean).join('; ');
+      return { what: `Change a file: ${lines[0]}${outside}${detail ? ` [${detail}]` : ''}`, affects: s.outside ? 'A file outside the folder you chose.' : 'A file in your folder.', undo: 'Partly. yourcall cannot undo this yet; keep your own copy if the file matters.' };
+    }
     default:
       return { what: `Run a command yourcall does not recognize: ${raw}`, affects: 'Unknown. It could change files or send data.', undo: 'Unknown. Treat it as not easily undone.' };
   }
@@ -117,6 +123,7 @@ function renderPrompt(v, bold = (s) => s) {
 function stepDone(s) {
   const raw = oneLine(s.raw);
   if (s.tool === 'read') return `Read ${raw}`;
+  if (s.tool === 'search') return `Searched ${raw}`;
   if (s.tool === 'write') return `Changed ${raw}`;
   return `Ran ${raw}`;
 }
@@ -125,7 +132,7 @@ const askedTo = (s) => `Asked to run ${oneLine(s.raw)}`;
 
 module.exports = {
   FIRST_RUN, ISOLATION_LINE, providerLine, LOCAL_PROVIDER_LINE, dataStatement, REASK, PROMPT_TAIL, NO_TERMINAL, MARKER,
-  declineLimit, DECLINE_REASK, STOPPING, stopped, interruptedStep, errorLine, CREDENTIAL_WARNING, agentSays,
+  declineLimit, DECLINE_REASK, DETACHED_NOTE, STOPPING, stopped, interruptedStep, errorLine, CREDENTIAL_WARNING, agentSays,
   unclearTask, gaveUp, FINISHED, ENDED_EARLY, gateBypass, NEED_SETUP, adapterRefused, describe, renderPrompt,
   stepDone, askedTo,
 };

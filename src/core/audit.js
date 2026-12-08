@@ -91,23 +91,44 @@ class Audit {
     }
   }
 
-  /** @param {string} lockFile */
+  /**
+   * Take the lock. The pid is written to a private temp file and link()ed into
+   * place, so the lock appears whole or not at all. A lock whose process is dead
+   * is moved aside (a rename only one process can win) and checked: if what was
+   * moved turns out to be someone else's live lock, it is put back.
+   * @param {string} lockFile
+   */
   static _lock(lockFile) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const fd = fs.openSync(lockFile, 'wx', 0o600);
-        fs.writeSync(fd, String(process.pid));
-        fs.closeSync(fd);
-        return;
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
+    const tmp = `${lockFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmp, String(process.pid), { mode: 0o600 });
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          fs.linkSync(tmp, lockFile);
+          // Re-check: the lock must now name this process.
+          if (Number(fs.readFileSync(lockFile, 'utf8').trim()) === process.pid) return;
+          continue;
+        } catch (e) {
+          if (e.code !== 'EEXIST') throw e;
+        }
         let pid = NaN;
-        try { pid = Number(fs.readFileSync(lockFile, 'utf8').trim()); } catch { /* vanished: retry */ }
+        try { pid = Number(fs.readFileSync(lockFile, 'utf8').trim()); } catch { continue; /* vanished: retry */ }
         if (pidAlive(pid)) throw new AuditLockedError(`Another yourcall run is using the audit log (process ${pid}).`);
-        try { fs.unlinkSync(lockFile); } catch { /* retry */ }
+        const aside = `${lockFile}.stale.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+        try { fs.renameSync(lockFile, aside); } catch { continue; /* someone else took it over first */ }
+        let moved = NaN;
+        try { moved = Number(fs.readFileSync(aside, 'utf8').trim()); } catch { /* ignore */ }
+        try { fs.unlinkSync(aside); } catch { /* ignore */ }
+        if (moved !== pid && pidAlive(moved)) {
+          // We moved a live lock that someone else had just taken. Put it back and give up.
+          try { fs.writeFileSync(lockFile, String(moved), { mode: 0o600, flag: 'wx' }); } catch { /* ignore */ }
+          throw new AuditLockedError(`Another yourcall run is using the audit log (process ${moved}).`);
+        }
       }
+      throw new AuditLockedError('The audit log is locked.');
+    } finally {
+      try { fs.unlinkSync(tmp); } catch { /* ignore */ }
     }
-    throw new AuditLockedError('The audit log is locked.');
   }
 
   constructor(l, key, opts) {

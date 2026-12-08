@@ -20,7 +20,7 @@ function drive(env, answers = [], extra = {}) {
   };
   const io = {
     env, cwd: extra.cwd || process.cwd(), stdout, stderr: { write: (s) => chunks.push(s) },
-    terminal: () => ({ input, isTTY: extra.isTTY ?? true }), handleSignals: false, ...extra.io,
+    terminal: () => ({ input, isTTY: extra.isTTY ?? true }), handleSignals: false, quietMs: 0, ...extra.io,
   };
   return { io, text: () => chunks.join(''), input, remaining: () => queue.length };
 }

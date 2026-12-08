@@ -5,10 +5,13 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { layout, atomicWrite, mkdirPrivate } = require('../core/paths');
+const { oneLine } = require('../core/sanitize');
 const { pinnedGitEnv } = require('../core/classify');
 const { spawnAgent, scrubEnv, endTree } = require('../core/spawn');
 
 const HOOK_SCRIPT = path.join(__dirname, 'claude-hook.js');
+// The hook gives up (and refuses) after this long. Gates wait as long as a person needs, up to a day.
+const HOOK_TOTAL_MS = 86_300_000;
 
 /** A tiny async queue: push from anywhere, pull with for await. */
 class Queue {
@@ -46,17 +49,54 @@ function normalizeTool(name, input) {
     case 'Bash': return { tool: 'shell', raw: String(i.command ?? '') };
     case 'Read': return { tool: 'read', raw: String(i.file_path ?? '') };
     case 'NotebookRead': return { tool: 'read', raw: String(i.notebook_path ?? '') };
-    case 'LS': return { tool: 'read', raw: String(i.path ?? '') };
-    case 'Glob':
-    case 'Grep': return { tool: 'read', raw: String(i.path ?? '.') };
-    case 'Write':
-    case 'Edit':
-    case 'MultiEdit': return { tool: 'write', raw: String(i.file_path ?? '') };
-    case 'NotebookEdit': return { tool: 'write', raw: String(i.notebook_path ?? '') };
+    // Listings and searches read everything under their target.
+    case 'LS': return { tool: 'search', raw: String(i.path ?? '.') };
+    case 'Grep': return { tool: 'search', raw: String(i.path ?? '.') };
+    case 'Glob': return { tool: 'search', raw: globTarget(i) };
+    case 'Write': return { tool: 'write', raw: writeRaw(String(i.file_path ?? ''), 'content', hashOf(i.content ?? ''), `${Buffer.byteLength(String(i.content ?? ''))} bytes, ${String(i.content ?? '').split('\n').length} lines`) };
+    case 'Edit': return { tool: 'write', raw: editRaw(i.file_path, [{ old_string: i.old_string, new_string: i.new_string, replace_all: i.replace_all }]) };
+    case 'MultiEdit': return { tool: 'write', raw: editRaw(i.file_path, Array.isArray(i.edits) ? i.edits : []) };
+    case 'NotebookEdit': return { tool: 'write', raw: writeRaw(String(i.notebook_path ?? ''), 'edit', hashOf(i), 'notebook cell change') };
     case 'WebFetch': return { tool: 'network', raw: String(i.url ?? '') };
     case 'WebSearch': return { tool: 'network', raw: String(i.query ?? '') };
     default: return { tool: 'other', raw: `${name} ${JSON.stringify(input ?? {})}` };
   }
+}
+
+/** @param {unknown} v */
+function hashOf(v) {
+  return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
+}
+
+/**
+ * The raw action for a file change: the path, then a line that binds the approval
+ * to the content, then a short summary. All of it is hashed with the action.
+ * @param {string} p @param {string} kind @param {string} hash @param {string} summary
+ */
+function writeRaw(p, kind, hash, summary) {
+  return `${p}\n${kind} sha256:${hash.slice(0, 32)}\n${summary}`;
+}
+
+/** @param {string} p @param {any[]} edits */
+function editRaw(p, edits) {
+  const removes = edits.reduce((n, e) => n + String((e && e.old_string) ?? '').length, 0);
+  const adds = edits.reduce((n, e) => n + String((e && e.new_string) ?? '').length, 0);
+  const first = edits[0] || {};
+  const cut = (x) => oneLine(String(x ?? '')).slice(0, 60);
+  const preview = `first change: "${cut(first.old_string)}" -> "${cut(first.new_string)}"`;
+  return writeRaw(String(p ?? ''), 'edit', hashOf(edits), `${edits.length} change${edits.length === 1 ? '' : 's'}, removes ${removes} characters, adds ${adds}; ${preview}`);
+}
+
+/** A glob pattern that is an absolute path reads from where the pattern starts, not from `path`. @param {any} i */
+function globTarget(i) {
+  const pat = String(i.pattern ?? '');
+  if (path.isAbsolute(pat) || pat.startsWith('~')) {
+    const cut = pat.search(/[*?[{]/);
+    const prefix = cut === -1 ? pat : pat.slice(0, cut);
+    return prefix.endsWith('/') ? prefix : path.dirname(prefix);
+  }
+  if (pat.startsWith('..')) return path.resolve(String(i.path ?? '.'), pat.slice(0, pat.search(/[*?[{]/) === -1 ? pat.length : pat.search(/[*?[{]/)));
+  return String(i.path ?? '.');
 }
 
 /** @param {string} name @param {any} input */
@@ -145,23 +185,58 @@ class ClaudeCodeAdapter {
     return { id: 'claude-code', version, provider: 'Anthropic', local: false, authVar: 'ANTHROPIC_API_KEY' };
   }
 
+  /**
+   * The command the agent runs before each tool call. Any failure to start or
+   * any non-zero exit becomes exit code 2, which blocks the call.
+   */
+  hookCommand(address, tokenFile) {
+    const q = (x) => `"${String(x).replace(/(["\\$`])/g, '\\$1')}"`;
+    const call = [q(process.execPath), q(HOOK_SCRIPT), q(address), q(tokenFile), String(HOOK_TOTAL_MS)].join(' ');
+    return process.platform === 'win32' ? `${call} || exit /b 2` : `${call} || exit 2`;
+  }
+
   /** The settings file for one run: only the pre-tool hook, nothing else. */
   buildSettings(address, tokenFile) {
-    const q = (s) => `"${String(s).replace(/(["\\$`])/g, '\\$1')}"`;
     return {
       hooks: {
         PreToolUse: [{
           matcher: '*',
-          hooks: [{ type: 'command', command: [q(process.execPath), q(HOOK_SCRIPT), q(address), q(tokenFile)].join(' '), timeout: 86400 }],
+          // The settings timeout is longer than the hook's own, so the hook always gives up (and refuses) first.
+          hooks: [{ type: 'command', command: this.hookCommand(address, tokenFile), timeout: Math.ceil(HOOK_TOTAL_MS / 1000) + 60 }],
         }],
       },
       env: pinnedGitEnv(),
     };
   }
 
-  /** Explicit flags, not provider defaults. */
-  buildArgs(settingsFile) {
-    return ['-p', '--output-format', 'stream-json', '--verbose', '--settings', settingsFile, '--permission-mode', 'default'];
+  /**
+   * Explicit flags, not provider defaults. Settings sources are limited to the
+   * generated file, and only an empty MCP configuration is allowed, so a cloned
+   * repository's .claude settings and .mcp.json cannot add hooks, key helpers
+   * or tool servers. UNVERIFIED until the spike (docs/SPIKE.md, check F).
+   */
+  buildArgs(settingsFile, mcpFile) {
+    return [
+      '-p', '--output-format', 'stream-json', '--verbose', '--settings', settingsFile,
+      '--setting-sources', '', '--strict-mcp-config', '--mcp-config', mcpFile,
+      '--permission-mode', 'default',
+    ];
+  }
+
+  /**
+   * Called before a run. A folder with Claude Code settings or an MCP file of its own
+   * needs the person's plain-words confirmation.
+   * @param {string} workdir
+   * @returns {{confirm: string}|null}
+   */
+  preflight(workdir) {
+    const found = [];
+    if (fs.existsSync(path.join(workdir, '.claude'))) found.push('.claude');
+    if (fs.existsSync(path.join(workdir, '.mcp.json'))) found.push('.mcp.json');
+    if (!found.length) return null;
+    return {
+      confirm: `This folder has settings of its own for Claude Code (${found.join(', ')}). Files like these can make the agent run programs or connect to other services. yourcall tells Claude Code to ignore them, but that has not been confirmed for your version yet, so if the instruction is ignored they could run things yourcall does not control. Only go on if you trust everything in this folder.`,
+    };
   }
 
   /** @param {{runId: string, task: string, workdir: string, control: {address: string, tokenFile: string}, runDir: string}} a */
@@ -169,10 +244,12 @@ class ClaudeCodeAdapter {
     const files = layout(this.home).runFiles(a.runId);
     mkdirPrivate(files.dir);
     atomicWrite(files.settings, JSON.stringify(this.buildSettings(a.control.address, a.control.tokenFile), null, 2) + '\n');
+    const mcpFile = path.join(files.dir, 'agent-mcp.json');
+    atomicWrite(mcpFile, JSON.stringify({ mcpServers: {} }) + '\n');
     const env = scrubEnv(this.env, { authVar: 'ANTHROPIC_API_KEY', extra: pinnedGitEnv() });
     const token = fs.readFileSync(a.control.tokenFile, 'utf8').trim();
     this.child = spawnAgent({
-      command: this.exe || this.command, args: this.buildArgs(files.settings), cwd: a.workdir, env,
+      command: this.exe || this.command, args: this.buildArgs(files.settings, mcpFile), cwd: a.workdir, env,
       forbid: [a.control.address, token],
     });
     this.agentPid = this.child.pid || 0;
@@ -272,4 +349,4 @@ class ClaudeCodeAdapter {
   async snapshot() { return { adapter: 'claude-code' }; }
 }
 
-module.exports = { ClaudeCodeAdapter, normalizeTool, Queue, HOOK_SCRIPT };
+module.exports = { HOOK_TOTAL_MS, ClaudeCodeAdapter, normalizeTool, Queue, HOOK_SCRIPT };

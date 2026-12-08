@@ -106,6 +106,12 @@ function defaultDeniedPaths(home = os.homedir()) {
     j('Library', 'Safari'),
     j('.config', 'google-chrome'), j('.config', 'chromium'), j('.mozilla'),
     j('AppData', 'Local', 'Google', 'Chrome'), j('AppData', 'Roaming', 'Mozilla'),
+    j('.git-credentials'), j('.config', 'gcloud'), j('.azure'), j('.pypirc'),
+    j('.cargo', 'credentials'), j('.cargo', 'credentials.toml'),
+    j('.zsh_history'), j('.bash_history'), j('.sh_history'), j('.history'), j('.python_history'),
+    j('.node_repl_history'), j('.psql_history'), j('.mysql_history'), j('.lesshst'),
+    j('.local', 'share', 'fish', 'fish_history'),
+    j('AppData', 'Roaming', 'Microsoft', 'Windows', 'PowerShell', 'PSReadLine'),
   ];
 }
 
@@ -119,6 +125,16 @@ function realOrResolved(p) {
   }
 }
 
+/** Every folder or file that is always off limits, resolved. @param {{workdir: string, denied?: string[], runnerHome?: string}} ctx */
+function deniedList(ctx) {
+  const list = [...defaultDeniedPaths(), ...(ctx.denied || []), userDataDir()];
+  if (ctx.runnerHome) list.push(ctx.runnerHome);
+  return list.map((d) => realOrResolved(path.resolve(ctx.workdir, expandHome(d))));
+}
+
+/** @param {string} base */
+const deniedName = (base) => base === '.env' || base.startsWith('.env.') || base === 'yourcall.policy.json';
+
 /**
  * True when a path must not be touched by an agent step.
  * @param {string} p
@@ -126,15 +142,47 @@ function realOrResolved(p) {
  */
 function isDeniedPath(p, ctx) {
   const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
-  const base = path.basename(abs);
-  if (base === '.env' || base.startsWith('.env.') || base === 'yourcall.policy.json') return true;
-  const list = [...defaultDeniedPaths(), ...(ctx.denied || [])];
-  if (ctx.runnerHome) list.push(ctx.runnerHome);
-  for (const d of list) {
-    const dd = realOrResolved(path.resolve(ctx.workdir, expandHome(d)));
-    if (isInside(abs, dd)) return true;
+  if (deniedName(path.basename(abs))) return true;
+  return deniedList(ctx).some((dd) => isInside(abs, dd));
+}
+
+/**
+ * True when reading or listing this path, and everything under it, would reach
+ * a denied path. Used for recursive and listing reads, where the target is a
+ * folder that contains the denied thing (for example the home folder).
+ * @param {string} p
+ * @param {{workdir: string, denied?: string[], runnerHome?: string}} ctx
+ */
+function containsDeniedPath(p, ctx) {
+  const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
+  if (deniedList(ctx).some((dd) => isInside(dd, abs))) return true;
+  // A bounded look for .env files and the policy file under the target.
+  let seen = 0;
+  const stack = [[abs, 0]];
+  while (stack.length && seen < 3000) {
+    const [d, depth] = stack.pop();
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      seen++;
+      if (deniedName(e.name)) return true;
+      if (e.isDirectory() && depth < 4 && e.name !== 'node_modules' && e.name !== '.git') stack.push([path.join(d, e.name), depth + 1]);
+    }
   }
   return false;
+}
+
+/**
+ * Paths an agent may never write: anything inside a .git folder, anything
+ * inside a .claude folder, and .mcp.json. These can run code later.
+ * @param {string} p @param {{workdir: string}} ctx
+ */
+function isProtectedWritePath(p, ctx) {
+  const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
+  const parts = abs.split(path.sep);
+  if (parts.includes('.git') || parts.includes('.claude')) return true;
+  const base = parts[parts.length - 1];
+  return base === '.mcp.json';
 }
 
 /** Next run id such as r-0004. @param {ReturnType<typeof layout>} l */
@@ -151,5 +199,5 @@ function nextRunId(l) {
 
 module.exports = {
   userDataDir, layout, mkdirPrivate, fsyncDir, atomicWrite, expandHome, isInside,
-  defaultDeniedPaths, isDeniedPath, nextRunId,
+  defaultDeniedPaths, isDeniedPath, containsDeniedPath, isProtectedWritePath, nextRunId,
 };

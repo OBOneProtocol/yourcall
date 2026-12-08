@@ -11,7 +11,7 @@ const msg = require('../text/messages');
  */
 class Prompt {
   /**
-   * @param {{input?: NodeJS.ReadableStream|null, output: {write: (s: string) => any}, isTTY?: boolean,
+   * @param {{quietMs?: number, input?: NodeJS.ReadableStream|null, output: {write: (s: string) => any}, isTTY?: boolean,
    *   plain?: boolean, env?: Record<string,string|undefined>, onInterrupt?: () => void}} o
    */
   constructor(o) {
@@ -21,6 +21,8 @@ class Prompt {
     const env = o.env || process.env;
     this.color = Boolean(this.isTTY && !o.plain && !env.NO_COLOR);
     this.onInterrupt = o.onInterrupt || (() => {});
+    // Input that arrives this soon after a question is drawn was typed before it was seen, and is dropped.
+    this.quietMs = o.quietMs ?? 300;
     this._cancel = null;
     this.marker = null;
   }
@@ -66,7 +68,16 @@ class Prompt {
         if (r === null) { out(`${reask}\n> `); return; }
         end(r);
       };
+      let drawn = Date.now();
+      let quietUntil = Number.MAX_SAFE_INTEGER; // until the question is on screen, everything is type-ahead
       const onData = (chunk) => {
+        const now = Date.now();
+        if (now < quietUntil) {
+          // Drain until quiet, but never for more than 2 seconds in all.
+          quietUntil = Math.min(now + this.quietMs, drawn + 2000);
+          buffer = '';
+          return;
+        }
         for (const ch of String(chunk)) {
           if (finished) return;
           const code = ch.codePointAt(0);
@@ -100,6 +111,8 @@ class Prompt {
       input.on('close', onEnd);
       if (typeof input.resume === 'function') input.resume();
       out(promptText + '\n> ');
+      drawn = Date.now();
+      quietUntil = drawn + this.quietMs;
     });
   }
 

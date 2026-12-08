@@ -11,7 +11,7 @@ function make(opts = {}) {
   const input = new PassThrough();
   const text = [];
   const output = { write: (s) => text.push(s) };
-  const prompt = new Prompt({ input, output, isTTY: opts.isTTY ?? true, plain: opts.plain, env: opts.env || {} });
+  const prompt = new Prompt({ input, output, isTTY: opts.isTTY ?? true, plain: opts.plain, env: opts.env || {}, quietMs: opts.quietMs ?? 0 });
   return { prompt, input, text, out: () => text.join('') };
 }
 const view = { what: 'Send your saved changes to GitHub (command: git push origin main)', affects: 'The public copy of your work. Anyone can see it.', undo: 'No. Others may already have a copy.' };

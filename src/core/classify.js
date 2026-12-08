@@ -2,7 +2,7 @@
 
 const os = require('node:os');
 const path = require('node:path');
-const { isDeniedPath } = require('./paths');
+const { isDeniedPath, containsDeniedPath, isProtectedWritePath } = require('./paths');
 
 const CATEGORIES = ['push', 'post', 'delete', 'payment', 'message', 'install', 'network', 'write_file', 'unknown'];
 const NEVER_LOOSEN = new Set(['push', 'post', 'payment', 'message', 'install']);
@@ -67,11 +67,17 @@ function pinnedGitEnv() {
   };
 }
 
+/** The path of a write step. The raw action is the path, then optional lines about the content. @param {string} raw */
+function writePath(raw) {
+  return String(raw || '').split('\n', 1)[0];
+}
+
 /**
  * @typedef {Object} ClassifyContext
  * @property {string} workdir
  * @property {string[]} [denied]      extra denied paths from the policy
  * @property {string} [runnerHome]
+ * @property {boolean} [gitUntrusted]  the repository's git config changed during this run
  * @property {Set<string>} [agentWrote]  absolute paths the agent wrote in this run
  */
 
@@ -80,7 +86,9 @@ function pinnedGitEnv() {
  */
 function pathOk(p, ctx) {
   if (!p || p.startsWith('-')) return false;
-  return !isDeniedPath(p, { workdir: ctx.workdir, denied: ctx.denied, runnerHome: ctx.runnerHome });
+  const c = { workdir: ctx.workdir, denied: ctx.denied, runnerHome: ctx.runnerHome };
+  // A listing or recursive read of a folder reaches everything under it.
+  return !isDeniedPath(p, c) && !containsDeniedPath(p, c);
 }
 
 /**
@@ -121,6 +129,7 @@ function isReadOnlyCommand(t, ctx) {
       return rest.length >= 1 && rest.every((p) => pathOk(p, ctx));
     }
     case 'git': {
+      if (ctx.gitUntrusted) return false; // the repository's own git config changed during this run
       const sub = args[0];
       if (!['log', 'status', 'diff'].includes(sub)) return false;
       const rest = args.slice(1);
@@ -189,6 +198,7 @@ function categorize(t) {
  * @property {boolean} readOnly
  * @property {string} reason      plain-words note for the log
  * @property {boolean} [neverLoosen]
+ * @property {boolean} [hardDeny]  refused outright, never asked
  */
 
 /**
@@ -207,9 +217,20 @@ function classify(step, ctx) {
     case 'read':
       if (!raw || isDeniedPath(raw, dctx)) return unknown('a path that is off limits', { neverLoosen: true });
       return { category: 'read_only', readOnly: true, reason: 'file read' };
-    case 'write':
-      if (!raw || isDeniedPath(raw, dctx)) return unknown('a path that is off limits', { neverLoosen: true });
+    case 'search':
+      // Grep, Glob and listings read everything under the target.
+      if (!raw || isDeniedPath(raw, dctx) || containsDeniedPath(raw, dctx)) {
+        return unknown('a search or listing that would reach files that are off limits', { neverLoosen: true });
+      }
+      return { category: 'read_only', readOnly: true, reason: 'search or listing' };
+    case 'write': {
+      const target = writePath(raw);
+      if (!target || isProtectedWritePath(target, dctx)) {
+        return unknown('a change inside .git, .claude or .mcp.json', { neverLoosen: true, hardDeny: true });
+      }
+      if (isDeniedPath(target, dctx)) return unknown('a path that is off limits', { neverLoosen: true });
       return { category: 'write_file', readOnly: false, reason: 'file change' };
+    }
     case 'network':
       return { category: 'network', readOnly: false, reason: 'connects to the internet' };
     case 'shell':
@@ -241,4 +262,4 @@ function classify(step, ctx) {
   return { category: cat, readOnly: false, reason: 'known kind of command, not read-only' };
 }
 
-module.exports = { classify, tokenize, pinnedGitEnv, CATEGORIES, NEVER_LOOSEN };
+module.exports = { writePath, classify, tokenize, pinnedGitEnv, CATEGORIES, NEVER_LOOSEN };

@@ -2,9 +2,10 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { classify } = require('./classify');
+const fs = require('node:fs');
+const { classify, writePath } = require('./classify');
 const { matchLoosen } = require('./policy');
-const { oneLine } = require('./sanitize');
+const { oneLine, visible, visibleOneLine } = require('./sanitize');
 const msg = require('../text/messages');
 
 /** @param {string} tool @param {string} raw */
@@ -40,6 +41,30 @@ class Gate {
     /** @type {Map<string, {hash: string, tool: string, raw: string, category: string}>} */ this.released = new Map();
     /** @type {Set<string>} absolute paths the agent wrote during this run */ this.agentWrote = new Set();
     this.pendingCount = 0;
+    this.gitConfigFile = path.join(o.where.workdir, '.git', 'config');
+    this.gitConfigHash = this._gitConfigNow();
+    this.gitUntrusted = false;
+  }
+
+  _gitConfigNow() {
+    try { return crypto.createHash('sha256').update(fs.readFileSync(this.gitConfigFile)).digest('hex'); } catch { return ''; }
+  }
+
+  /** Once the repository's git config changes during a run, git is no longer treated as read-only. */
+  _checkGitConfig() {
+    if (this.gitUntrusted) return;
+    if (this._gitConfigNow() !== this.gitConfigHash) {
+      this.gitUntrusted = true;
+      this.o.log('git_config_changed', { note: 'git commands are no longer treated as read-only for the rest of this run' });
+      this.o.feed('runner', 'The repository git settings changed during this run, so git commands now ask first', 'ok');
+    }
+  }
+
+  /** @param {string} tool @param {string} raw */
+  _outside(tool, raw) {
+    if (!['write', 'read', 'search'].includes(tool)) return false;
+    const rel = path.relative(this.o.where.workdir, path.resolve(this.o.where.workdir, writePath(raw)));
+    return rel.startsWith('..') || path.isAbsolute(rel);
   }
 
   _ctx() {
@@ -48,6 +73,7 @@ class Gate {
       denied: this.o.policy.paths_denied,
       runnerHome: this.o.where.runnerHome,
       agentWrote: this.agentWrote,
+      gitUntrusted: this.gitUntrusted,
     };
   }
 
@@ -64,14 +90,22 @@ class Gate {
     this.seen.add(stepId);
 
     const hash = actionHash(tool, raw);
+    this._checkGitConfig();
     const cls = classify({ tool, raw }, this._ctx());
-    const shownRaw = masker.mask(oneLine(raw));
-    const base = { step: stepId, action_hash: hash, category: cls.category, action: shownRaw.slice(0, 500) };
+    const shownRaw = masker.mask(visible(raw));
+    const flatRaw = visibleOneLine(shownRaw);
+    const base = { step: stepId, action_hash: hash, category: cls.category, action: flatRaw.slice(0, 500) };
 
     const release = (by) => {
       this.released.set(stepId, { hash, tool, raw, category: cls.category });
       return { decision: /** @type {const} */ ('approved'), category: cls.category, by };
     };
+
+    if (cls.hardDeny) {
+      log('gate_policy_denied', { ...base, note: 'protected path' });
+      feed('runner', `Refused: the agent tried to change a protected file (${visibleOneLine(writePath(shownRaw))})`, 'declined');
+      return { decision: 'denied', category: cls.category, by: 'protected-path' };
+    }
 
     if (cls.readOnly) return release('allowlist');
 
@@ -83,15 +117,15 @@ class Gate {
 
     if (this.o.policy.gates[cls.category] === 'deny') {
       log('gate_policy_denied', base);
-      feed('runner', `Blocked by your policy: ${shownRaw}`, 'declined');
+      feed('runner', `Blocked by your policy: ${flatRaw}`, 'declined');
       return { decision: 'denied', category: cls.category, by: 'policy' };
     }
 
     // The gate is shown (and durable) before anything is asked.
     log('gate_shown', base);
-    feed('person', msg.askedTo({ raw: shownRaw }), 'waiting');
-    const d = msg.describe({ category: cls.category, raw: shownRaw, tool });
-    const view = { ...d, category: cls.category, raw: shownRaw, secret: masker.containsSecret(raw), stepId };
+    feed('person', msg.askedTo({ raw: tool === 'write' ? writePath(shownRaw) : flatRaw, tool }), 'waiting');
+    const d = msg.describe({ category: cls.category, raw: shownRaw, tool, outside: this._outside(tool, raw) });
+    const view = { ...d, category: cls.category, raw: flatRaw, secret: masker.containsSecret(raw), stepId };
 
     let answer = 'no';
     let by = 'local-user';
@@ -143,7 +177,7 @@ class Gate {
     this.released.delete(stepId); // used once
     const h = actionHash(step.tool || rec.tool, typeof step.raw === 'string' ? step.raw : String(step.raw ?? ''));
     if (h !== rec.hash) return { ok: false, reason: `step ${stepId} ran an action that differs from the one that was approved` };
-    if (rec.tool === 'write') this.agentWrote.add(path.resolve(this.o.where.workdir, rec.raw));
+    if (rec.tool === 'write') this.agentWrote.add(path.resolve(this.o.where.workdir, writePath(rec.raw)));
     return { ok: true, rec };
   }
 

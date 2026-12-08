@@ -10,7 +10,8 @@ const { Gate } = require('./gate');
 const { createMasker, knownSecrets } = require('./mask');
 const { atomicWrite, layout, mkdirPrivate, nextRunId } = require('./paths');
 const policyLib = require('./policy');
-const { clean, oneLine } = require('./sanitize');
+const { clean, oneLine, visibleOneLine, displayName } = require('./sanitize');
+const { writePath } = require('./classify');
 const { endTree } = require('./spawn');
 const msg = require('../text/messages');
 
@@ -204,8 +205,8 @@ class Run {
       try { old = policyLib.loadFile(this.l.policyConfirmed); } catch { /* use default */ }
       const diff = policyLib.diffPolicy(old, candidate);
       const text = [
-        `The policy for this run (${source || 'built-in default'}) is not the one you last confirmed.`,
-        ...(diff.length ? diff.map((d) => `  - ${d}`) : ['  - (no visible difference in the settings)']),
+        `The policy for this run (${visibleOneLine(source || 'built-in default')}) is not the one you last confirmed.`,
+        ...(diff.length ? diff.map((d) => `  - ${visibleOneLine(d)}`) : ['  - (no visible difference in the settings)']),
         'Type yes to use it from now on.',
       ].join('\n');
       const ans = this.interactive && this.hooks.prompt ? await this.hooks.prompt.confirm(text) : 'no';
@@ -213,9 +214,13 @@ class Run {
         this.audit.append('policy_rejected', { policy_hash: hash, source: source || 'default' });
         throw new RunError('The policy was not confirmed, so the run did not start.');
       }
-      const pretty = JSON.stringify(candidate, null, 2) + '\n';
-      atomicWrite(this.l.policy, pretty);
-      atomicWrite(this.l.policyConfirmed, pretty);
+      // A policy found in the project folder is input only. It is confirmed by hash
+      // and used for this run; it is never copied over the policy in the data folder.
+      if (source !== inWorkdir) {
+        const pretty = JSON.stringify(candidate, null, 2) + '\n';
+        atomicWrite(this.l.policy, pretty);
+        atomicWrite(this.l.policyConfirmed, pretty);
+      }
       this.audit.append('policy_confirmed', { policy_hash: hash, source: source || 'default', by: 'local-user', changes: diff });
     }
     this.policy = candidate;
@@ -238,6 +243,25 @@ class Run {
 
   /** @returns {Promise<{runId: string, status: string, stepsDone: number}>} */
   async start() {
+    const o = this.o;
+    // Listen for Ctrl+C from the very beginning. A stop that arrives before the
+    // run is ready is remembered and acted on before the agent starts.
+    this._onSignal = () => { this.stop('Ctrl+C'); };
+    if (o.handleSignals) {
+      process.on('SIGINT', this._onSignal);
+      process.on('SIGTERM', this._onSignal);
+    }
+    try {
+      return await this._start();
+    } finally {
+      if (o.handleSignals) {
+        process.removeListener('SIGINT', this._onSignal);
+        process.removeListener('SIGTERM', this._onSignal);
+      }
+    }
+  }
+
+  async _start() {
     const o = this.o;
     if (!fs.existsSync(o.workdir)) throw new RunError(`The folder does not exist: ${o.workdir}`);
     let key;
@@ -267,6 +291,15 @@ class Run {
     if (rec.tailMismatch) this.out('Warning: the end of the audit log does not match what a previous run recorded.');
     this._markInterrupted();
     await this._resolvePolicy();
+
+    if (typeof o.adapter.preflight === 'function') {
+      const pre = o.adapter.preflight(o.workdir);
+      if (pre) {
+        const ans = this.interactive && this.hooks.prompt ? await this.hooks.prompt.confirm(`${pre.confirm}\nType yes to go on.`) : 'no';
+        this.audit.append('workdir_settings_' + (ans === 'yes' ? 'confirmed' : 'refused'), { note: oneLine(pre.confirm).slice(0, 200) });
+        if (ans !== 'yes') throw new RunError('This folder has settings for the agent that were not confirmed, so the run did not start.');
+      }
+    }
 
     // The first-run text, the provider and the isolation line come before any run.
     if (!fs.existsSync(this.l.firstRunDone)) {
@@ -313,12 +346,6 @@ class Run {
       declineLimit: o.declineLimit,
     });
 
-    this._onSignal = () => { this.stop('Ctrl+C'); };
-    if (o.handleSignals) {
-      process.on('SIGINT', this._onSignal);
-      process.on('SIGTERM', this._onSignal);
-    }
-
     // An adapter may start its agent only when the first event is pulled, so watch for the pid.
     this._pidTimer = setInterval(() => this._syncPid(), 50);
     this._pidTimer.unref();
@@ -328,10 +355,6 @@ class Run {
       if (this.stopPromise) await this.stopPromise;
     } finally {
       clearInterval(this._pidTimer);
-      if (o.handleSignals) {
-        process.removeListener('SIGINT', this._onSignal);
-        process.removeListener('SIGTERM', this._onSignal);
-      }
       this.control.close();
       this._writeRunJson();
     }
@@ -345,6 +368,7 @@ class Run {
 
   async _loop() {
     const o = this.o;
+    if (this.pendingStop) { await this.stop(this.pendingStop, { fromLoop: true }); return; }
     const iterator = o.adapter.start({
       runId: this.runId, task: o.task, workdir: o.workdir,
       control: { address: this.address, tokenFile: this.files.token }, allowedTools: [],
@@ -429,7 +453,7 @@ class Run {
     if (!v.ok) return this._bypass(v.reason);
     this.stepsDone++;
     this.stepBaselines.delete(String(ev.stepId));
-    const shown = this.masker.mask(oneLine(v.rec.raw));
+    const shown = this.masker.mask(visibleOneLine(v.rec.tool === 'write' ? writePath(v.rec.raw) : v.rec.raw));
     this._feed('agent', msg.stepDone({ category: v.rec.category, raw: shown, tool: v.rec.tool }), ev.ok === false ? 'failed' : 'ok', { step: String(ev.stepId) });
     return undefined;
   }
@@ -475,7 +499,7 @@ class Run {
    */
   stop(reason, opts = {}) {
     if (this.stopPromise) return this.stopPromise;
-    if (!this.audit || !this.gate) return Promise.resolve(); // not running yet
+    if (!this.audit || !this.gate) { this.pendingStop = this.pendingStop || reason; return Promise.resolve(); } // not ready yet: remembered, acted on before the agent starts
     this.stopPromise = (async () => {
       this.stopping = true;
       this._setStatus('stopping');
@@ -493,18 +517,19 @@ class Run {
       if (inFlight.length) {
         const now = snapshot(this.o.workdir);
         for (const s of inFlight) {
-          if (s.tool === 'write') files.add(s.raw);
+          if (s.tool === 'write') files.add(writePath(s.raw));
           const base = this.stepBaselines.get(s.stepId);
           if (base) for (const f of changedFiles(base, now)) files.add(f);
         }
-        const list = [...files].map((f) => this.masker.mask(f)).sort();
+        const list = [...files].map((f) => displayName(this.masker.mask(f))).sort();
         this.out(msg.interruptedStep(list));
         this._feed('runner', 'A step was interrupted and may be half done', 'stopped', { files: list }, false);
       }
-      const list = [...files].map((f) => this.masker.mask(f)).sort();
+      const list = [...files].map((f) => displayName(this.masker.mask(f))).sort();
       this._log('stopped', { steps_done: this.stepsDone, half_done: list, reason: opts.bypass ? 'gate_bypass' : reason });
       this._setStatus('stopped');
       this.out(msg.stopped(this.stepsDone, list));
+      this.out(msg.DETACHED_NOTE);
       this._feed('runner', `Stopped after ${this.stepsDone} steps`, 'stopped', undefined, false);
     })();
     return this.stopPromise;

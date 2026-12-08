@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 
 const CONNECT_TIMEOUT_MS = 5000;
+const DEFAULT_TOTAL_MS = 86_300_000;
 const STDIN_TIMEOUT_MS = 10000;
 const MAX_INPUT = 5 * 1024 * 1024;
 
@@ -54,7 +55,10 @@ function ask(address, message) {
 }
 
 async function main() {
-  const [address, tokenFile] = process.argv.slice(2);
+  const [address, tokenFile, totalArg] = process.argv.slice(2);
+  // An overall limit, shorter than the one in the settings, so this script refuses before Claude Code gives up on it.
+  const total = Number(totalArg) > 0 ? Number(totalArg) : DEFAULT_TOTAL_MS;
+  setTimeout(() => refuse('no answer in time'), total);
   if (!address || !tokenFile) return refuse('the hook was started without its settings');
   let input;
   try { input = JSON.parse(await readStdin()); } catch { return refuse('the tool call could not be read'); }

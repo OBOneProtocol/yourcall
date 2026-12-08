@@ -3,9 +3,17 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { CATEGORIES, NEVER_LOOSEN, classify } = require('./classify');
+const { CATEGORIES, NEVER_LOOSEN, classify, writePath } = require('./classify');
+const { oneLine, visibleOneLine } = require('./sanitize');
 
-class PolicyError extends Error {}
+// Control, bidirectional and zero-width characters have no place in a policy value.
+const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+
+/** A policy error. The text may echo policy content, so it is cleaned first. */
+class PolicyError extends Error {
+  /** @param {string} message */
+  constructor(message) { super(visibleOneLine(message)); }
+}
 
 /** @returns {{version: number, gates: Record<string,string>, paths_denied: string[], loosen: object[]}} */
 function defaultPolicy() {
@@ -38,6 +46,7 @@ function validate(obj) {
     if (!Array.isArray(obj.paths_denied) || obj.paths_denied.some((p) => typeof p !== 'string' || !p)) {
       throw new PolicyError('"paths_denied" must be a list of paths.');
     }
+    if (obj.paths_denied.some((p) => BAD_CHARS.test(p))) throw new PolicyError('"paths_denied" has a control or invisible character in it.');
     out.paths_denied = [...obj.paths_denied];
   }
   if (obj.loosen !== undefined) {
@@ -56,6 +65,7 @@ function validateLoosen(e) {
   }
   const value = hasCmd ? e.command : e.path_prefix;
   if (!value.trim()) throw new PolicyError('A "loosen" entry cannot be empty.');
+  if (BAD_CHARS.test(value)) throw new PolicyError('A "loosen" entry has a control or invisible character in it.');
   if (/[*?]/.test(value)) throw new PolicyError(`"loosen" entries must be exact. Wildcards are not allowed: ${value}`);
   if (hasPath) {
     if (!path.isAbsolute(value)) throw new PolicyError(`A "path_prefix" must be a full path: ${value}`);
@@ -109,8 +119,8 @@ function diffPolicy(a, b) {
   for (const c of CATEGORIES) if (a.gates[c] !== b.gates[c]) out.push(`gate "${c}": ${a.gates[c]} -> ${b.gates[c]}`);
   const sa = new Set(a.paths_denied);
   const sb = new Set(b.paths_denied);
-  for (const p of sb) if (!sa.has(p)) out.push(`path now denied: ${p}`);
-  for (const p of sa) if (!sb.has(p)) out.push(`path no longer denied: ${p}`);
+  for (const p of sb) if (!sa.has(p)) out.push(`path now denied: ${oneLine(p)}`);
+  for (const p of sa) if (!sb.has(p)) out.push(`path no longer denied: ${oneLine(p)}`);
   const la = new Set(a.loosen.map((l) => JSON.stringify(l)));
   const lb = new Set(b.loosen.map((l) => JSON.stringify(l)));
   for (const l of lb) if (!la.has(l)) out.push(`loosened (asks less): ${describeLoosen(JSON.parse(l))}`);
@@ -120,7 +130,7 @@ function diffPolicy(a, b) {
 
 /** @param {{command?: string, path_prefix?: string}} l */
 function describeLoosen(l) {
-  return l.command ? `command "${l.command}"` : `files under ${l.path_prefix}`;
+  return oneLine(l.command ? `command "${l.command}"` : `files under ${l.path_prefix}`);
 }
 
 /** The action a gate takes, or the loosening that lifts it. */
@@ -129,7 +139,7 @@ function matchLoosen(policy, step, classification) {
   for (const l of policy.loosen) {
     if (l.command !== undefined && step.tool === 'shell' && step.raw === l.command) return l;
     if (l.path_prefix !== undefined && (step.tool === 'write' || step.tool === 'read')) {
-      const abs = path.resolve(step.workdir || '.', step.raw);
+      const abs = path.resolve(step.workdir || '.', writePath(step.raw));
       if (abs === l.path_prefix || abs.startsWith(l.path_prefix.endsWith(path.sep) ? l.path_prefix : l.path_prefix + path.sep)) return l;
     }
   }
