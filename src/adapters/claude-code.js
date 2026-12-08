@@ -85,6 +85,7 @@ class ClaudeCodeAdapter {
     this.byToolUse = new Map(); // tool_use_id or fallback key -> {stepId, ...}
     this.toolUses = new Map(); // tool_use_id -> {tool, raw}
     this.counter = 0;
+    this.decisions = new Map(); // stepId -> 'approved' | 'denied'
     this.sawResult = false;
   }
 
@@ -217,6 +218,9 @@ class ClaudeCodeAdapter {
         if (c.type !== 'tool_result') continue;
         const use = this.toolUses.get(c.tool_use_id);
         const hooked = this.byToolUse.get(c.tool_use_id) || (use && this.byToolUse.get(fallbackKey(use.name, use.input)));
+        // A refused call comes back as an error result. That is expected and not a step.
+        // If a refused call somehow succeeded, it is reported so the core treats it as a bypass.
+        if (hooked && this.decisions.get(hooked.stepId) === 'denied' && c.is_error) continue;
         // No matching hook call means the tool ran without our pause: the core treats that as a bypass.
         this.queue.push({
           type: 'step_done', stepId: hooked ? hooked.stepId : `unproposed-${c.tool_use_id}`,
@@ -253,6 +257,7 @@ class ClaudeCodeAdapter {
   /** @param {string} stepId @param {'approved'|'denied'} decision @param {string} [reason] */
   async release(stepId, decision, reason) {
     const r = this.pending.get(stepId);
+    this.decisions.set(stepId, decision);
     if (r) { this.pending.delete(stepId); r({ decision, reason: reason || (decision === 'denied' ? 'a person declined' : '') }); }
   }
 
