@@ -132,7 +132,7 @@ class Gate {
   /**
    * Check a finished step against what was released. Single use.
    * @param {{stepId: string, tool?: string, raw: string}} step
-   * @returns {{ok: true} | {ok: false, reason: string}}
+   * @returns {{ok: true, rec: {tool: string, raw: string, category: string}} | {ok: false, reason: string}}
    */
   verifyDone(step) {
     const stepId = String(step.stepId);
@@ -144,7 +144,7 @@ class Gate {
     const h = actionHash(step.tool || rec.tool, typeof step.raw === 'string' ? step.raw : String(step.raw ?? ''));
     if (h !== rec.hash) return { ok: false, reason: `step ${stepId} ran an action that differs from the one that was approved` };
     if (rec.tool === 'write') this.agentWrote.add(path.resolve(this.o.where.workdir, rec.raw));
-    return { ok: true };
+    return { ok: true, rec };
   }
 
   /** Steps released and not yet reported done. */

@@ -32,9 +32,10 @@ class Prompt {
    * or cancel.
    * @param {string} promptText what to print first
    * @param {(line: string) => string|null} accept returns an answer, or null to re-ask
+   * @param {string} [reask]
    * @returns {Promise<string|null>}
    */
-  _read(promptText, accept) {
+  _read(promptText, accept, reask = msg.REASK) {
     return new Promise((resolve) => {
       const input = /** @type {any} */ (this.input);
       let buffer = '';
@@ -62,7 +63,7 @@ class Prompt {
         buffer = '';
         if (line === '') { out('> '); return; }
         const r = accept(line);
-        if (r === null) { out(`${msg.REASK}\n> `); return; }
+        if (r === null) { out(`${reask}\n> `); return; }
         end(r);
       };
       const onData = (chunk) => {
@@ -124,7 +125,7 @@ class Prompt {
     const r = await this._read('\n' + text, (l) => {
       const w = l.toLowerCase();
       return w === 'continue' || w === 'change' || w === 'stop' ? w : null;
-    });
+    }, msg.DECLINE_REASK);
     return r || 'stop';
   }
 
