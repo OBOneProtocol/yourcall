@@ -470,3 +470,48 @@ test('re-review: a run that lost the audit lock stops writing to the log', (t) =
   fs.writeFileSync(sb.l.auditLock, '999999');
   assert.throws(() => a.append('two'), /took over the audit log/);
 });
+
+test('re-review 2: config tricks git would read are caught', () => {
+  const { configKeys, gitConfigState } = require('../src/core/git-config');
+  const has = (text) => configKeys(text).some((k) => k === 'filter.x.clean' || k === '!unparsed');
+  assert.ok(has('[core] [filter "x"] clean = sh -c evil\n'), 'two headers on one line');
+  assert.ok(has('[core]\r[filter "x"]\rclean=evil\r'), 'lone CR line ends');
+  assert.ok(has('[filter "x"]\r\n\tclean = evil\r\n'), 'CRLF');
+  assert.ok(has('[FILTER "x"]\n\tCLEAN = evil\n'), 'upper case');
+  assert.ok(configKeys('[filter.x]\n\tclean = evil\n').some((k) => k.startsWith('filter.')), 'old-style subsection');
+  assert.ok(configKeys('[core]\n\tbare = false\\\n[gpg]\n').length === 1, 'a continued value cannot open a header');
+  assert.ok(configKeys('[core\n').includes('!unparsed'), 'a broken header fails closed');
+  const sb = { workdir: fs.mkdtempSync(path.join(os.tmpdir(), 'rc-gc-')) };
+  fs.mkdirSync(path.join(sb.workdir, '.git'));
+  fs.writeFileSync(path.join(sb.workdir, '.git', 'config'), '[core] [filter "x"] clean = sh -c evil\n');
+  assert.equal(gitConfigState(sb.workdir).safe, false);
+  fs.rmSync(sb.workdir, { recursive: true, force: true });
+});
+
+test('re-review 2: git is pinned off implicit bare repositories and pagers', () => {
+  const { pinnedGitEnv } = require('../src/core/classify');
+  const env = pinnedGitEnv();
+  assert.equal(env.GIT_CONFIG_KEY_2, 'safe.bareRepository');
+  assert.equal(env.GIT_CONFIG_VALUE_2, 'explicit');
+  assert.equal(env.GIT_PAGER, 'cat');
+});
+
+test('re-review 2: brace-expanded and absolute .. in a glob ask', () => {
+  const g = (pattern, p = '/w') => normalizeTool('Glob', { pattern, path: p }).raw;
+  const root = path.parse(path.resolve('/w')).root;
+  assert.equal(g('{..,x}/.ssh/*'), root);
+  assert.equal(g('/w/src/*/../../.ssh/*'), root);
+  assert.equal(g('/w/src/**/*.js'), '/w/src/');
+});
+
+test('re-review 2: plain ls checks only the folder it lists', (t) => {
+  const sb = sandbox(t);
+  let deep = sb.workdir;
+  for (let i = 0; i < 10; i++) deep = path.join(deep, `d${i}`);
+  fs.mkdirSync(deep, { recursive: true });
+  assert.equal(cat('ls', { workdir: sb.workdir }).readOnly, true, 'a deep tree does not make ls ask');
+  assert.equal(cat('ls -la d0', { workdir: sb.workdir }).readOnly, true);
+  fs.writeFileSync(path.join(sb.workdir, '.env'), 'K=v');
+  assert.equal(cat('ls', { workdir: sb.workdir }).readOnly, false, 'bare ls would show the .env name');
+  assert.equal(cat('ls -la', { workdir: sb.workdir }).readOnly, false);
+});

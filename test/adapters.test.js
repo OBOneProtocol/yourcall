@@ -97,7 +97,7 @@ test('settings carry only the pre-tool hook, and the hook command is the only pl
   const args = a.buildArgs('/tmp/s.json');
   assert.ok(!args.join(' ').includes('c.sock'));
   assert.ok(args.includes('--permission-mode') && args.includes('stream-json'));
-  assert.equal(s.env.GIT_CONFIG_COUNT, '2');
+  assert.equal(s.env.GIT_CONFIG_COUNT, '3');
 });
 
 test('stream-json fixture: hook proposal, release, then tool result gives a matching step_done', async () => {
@@ -202,7 +202,7 @@ test('end to end with a stand-in agent: approve runs the step, decline never doe
   assert.equal(rep.env.SOME_API_TOKEN, undefined);
   assert.equal(rep.env.ANTHROPIC_API_KEY, 'the-one-auth-var-456');
   assert.equal(rep.env.YOURCALL_HOME, undefined);
-  assert.equal(rep.env.GIT_CONFIG_COUNT, '2');
+  assert.equal(rep.env.GIT_CONFIG_COUNT, '3');
   assert.ok(!JSON.stringify(rep.env).includes('.sock'));
   assert.ok(!JSON.stringify(rep.args).includes('.sock'));
   assert.equal(rep.cwdIsTTY, false);

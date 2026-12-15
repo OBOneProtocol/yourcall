@@ -2,7 +2,7 @@
 
 const os = require('node:os');
 const path = require('node:path');
-const { isDeniedPath, containsDeniedPath, isProtectedWritePath } = require('./paths');
+const { isDeniedPath, containsDeniedPath, listsDeniedPath, isProtectedWritePath } = require('./paths');
 
 const CATEGORIES = ['push', 'post', 'delete', 'payment', 'message', 'install', 'network', 'write_file', 'unknown'];
 const NEVER_LOOSEN = new Set(['push', 'post', 'payment', 'message', 'install']);
@@ -51,16 +51,23 @@ const GIT_EXTRA_FLAGS = new Set(['--oneline', '--short', '--stat', '--porcelain'
 
 /**
  * Environment that pins git so a repository's own config cannot run hooks or
- * a file monitor. Same effect as `-c core.hooksPath=<null> -c core.fsmonitor=`.
+ * a file monitor, cannot be found as an implicit bare repository, and never
+ * starts a pager. Same effect as `-c core.hooksPath=<null> -c core.fsmonitor=
+ * -c safe.bareRepository=explicit` with GIT_PAGER=cat.
  * @returns {Record<string,string>}
  */
 function pinnedGitEnv() {
   return {
-    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_COUNT: '3',
     GIT_CONFIG_KEY_0: 'core.hooksPath',
     GIT_CONFIG_VALUE_0: os.devNull,
     GIT_CONFIG_KEY_1: 'core.fsmonitor',
     GIT_CONFIG_VALUE_1: '',
+    // A folder that merely looks like a bare repository is not used as one,
+    // so its config (unseen by git-config.js) is never read.
+    GIT_CONFIG_KEY_2: 'safe.bareRepository',
+    GIT_CONFIG_VALUE_2: 'explicit',
+    GIT_PAGER: 'cat',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_SYSTEM: os.devNull,
     GIT_OPTIONAL_LOCKS: '0',
@@ -91,6 +98,13 @@ function pathOk(p, ctx) {
   return !isDeniedPath(p, c) && !containsDeniedPath(p, c);
 }
 
+/** Like pathOk, for a one-level listing. @param {string} p @param {ClassifyContext} ctx */
+function listOk(p, ctx) {
+  if (!p || p.startsWith('-')) return false;
+  const c = { workdir: ctx.workdir, denied: ctx.denied, runnerHome: ctx.runnerHome };
+  return !isDeniedPath(p, c) && !listsDeniedPath(p, c);
+}
+
 /**
  * Returns true only for the exact read-only forms.
  * @param {string[]} t tokens
@@ -100,7 +114,10 @@ function isReadOnlyCommand(t, ctx) {
   const [cmd, ...args] = t;
   switch (cmd) {
     case 'ls':
-      return args.every((a) => (a.startsWith('-') ? LS_FLAGS.has(a) : pathOk(a, ctx)));
+      // ls has no -R here (LS_FLAGS), so it reads only the folder named.
+      // A bare `ls` lists the working folder, so it is checked like `ls .`.
+      if (!args.some((a) => !a.startsWith('-')) && !listOk('.', ctx)) return false;
+      return args.every((a) => (a.startsWith('-') ? LS_FLAGS.has(a) : listOk(a, ctx)));
     case 'cat':
     case 'file':
       return args.length === 1 && pathOk(args[0], ctx);

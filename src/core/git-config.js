@@ -22,7 +22,11 @@ const path = require('node:path');
  * Settings that make a read-only git command start a program, as
  * section[.subsection].key, lower-cased (subsection names are ignored).
  */
+// A line this parser cannot read the way git would counts as unsafe.
+const UNPARSED = '!unparsed';
+
 const RUNS_A_PROGRAM = [
+  /^!unparsed$/,
   /^filter\./,
   /^include\./, /^includeif\./,
   /^diff\.(.+\.)?(command|textconv)$/, /^diff\.external$/,
@@ -69,22 +73,24 @@ function findRepository(dir) {
 function configKeys(text) {
   const keys = [];
   let section = '';
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || t.startsWith('#') || t.startsWith(';')) continue;
-    const head = /^\[\s*([^\]\s"]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\](.*)$/.exec(t);
-    if (head) {
+  const header = /^\[\s*([^\]\s"]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/;
+  // git continues a line that ends in a backslash, and ends lines at CR, LF or
+  // CRLF. Joining continued lines first means nothing can hide on one.
+  const lines = text.replace(/\\(\r\n|\r|\n)/g, '').split(/\r\n|\r|\n/);
+  for (const line of lines) {
+    let rest = line.trim();
+    // git reads any number of section headers on one line, each followed by
+    // at most one key. Read them all; anything else fails closed.
+    while (rest.startsWith('[')) {
+      const head = header.exec(rest);
+      if (!head) { keys.push(UNPARSED); rest = ''; break; }
       section = head[1].toLowerCase() + (head[2] !== undefined ? '.' + head[2].toLowerCase() : '');
-      // git allows a key on the same line as its section header.
-      const rest = head[3].trim();
-      if (rest && !rest.startsWith('#') && !rest.startsWith(';')) {
-        const k = /^([A-Za-z][A-Za-z0-9-]*)/.exec(rest);
-        if (k) keys.push(`${section}.${k[1].toLowerCase()}`);
-      }
-      continue;
+      rest = rest.slice(head[0].length).trim();
     }
-    const k = /^([A-Za-z][A-Za-z0-9-]*)\s*(=|$)/.exec(t);
+    if (!rest || rest.startsWith('#') || rest.startsWith(';')) continue;
+    const k = /^([A-Za-z][A-Za-z0-9-]*)\s*(=|$)/.exec(rest);
     if (k && section) keys.push(`${section}.${k[1].toLowerCase()}`);
+    else keys.push(UNPARSED);
   }
   return keys;
 }

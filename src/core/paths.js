@@ -182,6 +182,21 @@ function containsDeniedPath(p, ctx) {
 }
 
 /**
+ * True when listing this one folder (not what is under it) would show a
+ * denied path: the folder is or holds a denied folder, or one of its entries
+ * is a denied name. `ls` without -R reads no deeper than this.
+ * @param {string} p
+ * @param {{workdir: string, denied?: string[], runnerHome?: string}} ctx
+ */
+function listsDeniedPath(p, ctx) {
+  const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
+  if (deniedList(ctx).some((dd) => isInside(dd, abs))) return true;
+  let entries;
+  try { entries = fs.readdirSync(abs, { withFileTypes: true }); } catch { return false; }
+  return entries.length > MAX_SCAN_ENTRIES || entries.some((e) => deniedName(e.name));
+}
+
+/**
  * Paths an agent may never write: anything inside a .git folder, anything
  * inside a .claude folder, and .mcp.json. These can run code later.
  * @param {string} p @param {{workdir: string}} ctx
@@ -208,5 +223,5 @@ function nextRunId(l) {
 
 module.exports = {
   userDataDir, layout, mkdirPrivate, fsyncDir, atomicWrite, expandHome, isInside,
-  defaultDeniedPaths, isDeniedPath, containsDeniedPath, isProtectedWritePath, nextRunId,
+  defaultDeniedPaths, isDeniedPath, containsDeniedPath, listsDeniedPath, isProtectedWritePath, nextRunId,
 };

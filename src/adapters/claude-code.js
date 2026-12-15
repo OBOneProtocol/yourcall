@@ -90,21 +90,22 @@ function editRaw(p, edits) {
 /** A glob pattern that is an absolute path reads from where the pattern starts, not from `path`. @param {any} i */
 function globTarget(i) {
   const pat = String(i.pattern ?? '');
+  const base = String(i.path ?? '.');
+  const segs = pat.split(/[\\/]/);
+  let firstWild = segs.findIndex((seg) => /[*?[{]/.test(seg));
+  if (firstWild === -1) firstWild = segs.length;
+  // A ".." the pattern itself expands ({..,x}) or that comes after a wildcard
+  // climbs to a folder that can't be known here. The target becomes the
+  // filesystem root, which always counts as reaching denied paths and asks.
+  if (segs.some((seg, n) => seg.includes('..') && (seg !== '..' || n >= firstWild))) return path.parse(path.resolve(base)).root;
   if (path.isAbsolute(pat) || pat.startsWith('~')) {
     const cut = pat.search(/[*?[{]/);
     const prefix = cut === -1 ? pat : pat.slice(0, cut);
     return prefix.endsWith('/') ? prefix : path.dirname(prefix);
   }
-  // A ".." anywhere in the pattern climbs out of `path`. Before the first
-  // wildcard the folder it reaches is known; after one it is not, so the
-  // target becomes the filesystem root, which always counts as reaching
-  // denied paths and asks.
-  const segs = pat.split(/[\\/]/);
-  let firstWild = segs.findIndex((seg) => /[*?[{]/.test(seg));
-  if (firstWild === -1) firstWild = segs.length;
-  if (segs.slice(firstWild).includes('..')) return path.parse(path.resolve(String(i.path ?? '.'))).root;
-  if (segs.slice(0, firstWild).includes('..')) return path.resolve(String(i.path ?? '.'), segs.slice(0, firstWild).join('/') || '.');
-  return String(i.path ?? '.');
+  // A ".." before the first wildcard climbs out of `path` to a known folder.
+  if (segs.slice(0, firstWild).includes('..')) return path.resolve(base, segs.slice(0, firstWild).join('/') || '.');
+  return base;
 }
 
 /** @param {string} name @param {any} input */

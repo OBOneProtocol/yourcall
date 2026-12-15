@@ -90,6 +90,6 @@ test('a repo cannot make allowlisted git run its hooks or file monitor (pinned c
   git(['config', 'core.hooksPath', path.join(dir, 'hooks')]);
   git(['status'], { ...env, ...pinnedGitEnv() });
   assert.equal(fs.existsSync(marker), false, 'fsmonitor ran despite the pinned config');
-  assert.equal(pinnedGitEnv().GIT_CONFIG_COUNT, '2');
+  assert.equal(pinnedGitEnv().GIT_CONFIG_COUNT, '3');
   assert.equal(pinnedGitEnv().GIT_CONFIG_VALUE_0, os.devNull);
 });

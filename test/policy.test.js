@@ -135,8 +135,8 @@ test('a policy file changed mid-run is ignored and logged', async (t) => {
   const file = path.join(sb.workdir, 'yourcall.policy.json');
   fs.writeFileSync(file, JSON.stringify({ version: 1 }));
   const adapter = new FakeAdapter([
-    { step: { tool: 'shell', raw: 'ls' }, run: () => fs.writeFileSync(file, JSON.stringify({ version: 1, gates: { push: 'deny' } })) },
-    { step: { tool: 'shell', raw: 'ls -a' } },
+    { step: { tool: 'shell', raw: 'cat a.txt' }, run: () => fs.writeFileSync(file, JSON.stringify({ version: 1, gates: { push: 'deny' } })) },
+    { step: { tool: 'shell', raw: 'cat b.txt' } },
     { finish: 'done' },
   ]);
   const prompt = new StubPrompt();
