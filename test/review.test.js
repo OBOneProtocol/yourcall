@@ -479,7 +479,10 @@ test('re-review 2: config tricks git would read are caught', () => {
   assert.ok(has('[filter "x"]\r\n\tclean = evil\r\n'), 'CRLF');
   assert.ok(has('[FILTER "x"]\n\tCLEAN = evil\n'), 'upper case');
   assert.ok(configKeys('[filter.x]\n\tclean = evil\n').some((k) => k.startsWith('filter.')), 'old-style subsection');
-  assert.ok(configKeys('[core]\n\tbare = false\\\n[gpg]\n').length === 1, 'a continued value cannot open a header');
+  for (const hidden of ['[core]\n# note \\\n[filter "x"]\nclean = evil\n', '[core]\na = b\\\\\n[filter "x"]\nclean = evil\n',
+    '[core]\na = b ; note \\\n[filter "x"]\nclean = evil\n', '[core]\n\tbare = false\\\n[gpg]\n']) {
+    assert.ok(configKeys(hidden).includes('!unparsed'), JSON.stringify(hidden));
+  }
   assert.ok(configKeys('[core\n').includes('!unparsed'), 'a broken header fails closed');
   const sb = { workdir: fs.mkdtempSync(path.join(os.tmpdir(), 'rc-gc-')) };
   fs.mkdirSync(path.join(sb.workdir, '.git'));

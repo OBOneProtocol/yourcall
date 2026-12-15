@@ -74,9 +74,12 @@ function configKeys(text) {
   const keys = [];
   let section = '';
   const header = /^\[\s*([^\]\s"]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/;
-  // git continues a line that ends in a backslash, and ends lines at CR, LF or
-  // CRLF. Joining continued lines first means nothing can hide on one.
-  const lines = text.replace(/\\(\r\n|\r|\n)/g, '').split(/\r\n|\r|\n/);
+  // git continues a value line that ends in an unescaped backslash, but not a
+  // comment or an escaped backslash. Telling those apart here is where a
+  // header can hide, so any line that ends in a backslash fails closed;
+  // real configs almost never use one.
+  if (/\\(\r\n|\r|\n|$)/.test(text)) keys.push(UNPARSED);
+  const lines = text.split(/\r\n|\r|\n/);
   for (const line of lines) {
     let rest = line.trim();
     // git reads any number of section headers on one line, each followed by
