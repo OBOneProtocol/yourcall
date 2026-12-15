@@ -95,7 +95,15 @@ function globTarget(i) {
     const prefix = cut === -1 ? pat : pat.slice(0, cut);
     return prefix.endsWith('/') ? prefix : path.dirname(prefix);
   }
-  if (pat.startsWith('..')) return path.resolve(String(i.path ?? '.'), pat.slice(0, pat.search(/[*?[{]/) === -1 ? pat.length : pat.search(/[*?[{]/)));
+  // A ".." anywhere in the pattern climbs out of `path`. Before the first
+  // wildcard the folder it reaches is known; after one it is not, so the
+  // target becomes the filesystem root, which always counts as reaching
+  // denied paths and asks.
+  const segs = pat.split(/[\\/]/);
+  let firstWild = segs.findIndex((seg) => /[*?[{]/.test(seg));
+  if (firstWild === -1) firstWild = segs.length;
+  if (segs.slice(firstWild).includes('..')) return path.parse(path.resolve(String(i.path ?? '.'))).root;
+  if (segs.slice(0, firstWild).includes('..')) return path.resolve(String(i.path ?? '.'), segs.slice(0, firstWild).join('/') || '.');
   return String(i.path ?? '.');
 }
 

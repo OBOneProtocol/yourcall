@@ -192,6 +192,17 @@ class Audit {
    */
   append(event, fields = {}) {
     if (this.closed) throw new AuditError('The audit log is closed.');
+    // Taking a dead run's lock is a move aside that can, in a narrow race, also
+    // move a live run's lock. Each write checks that the lock still names this
+    // process, so two runs never append to the same log: the one that lost the
+    // lock stops here instead.
+    let holder = NaN;
+    try { holder = Number(fs.readFileSync(this.layout.auditLock, 'utf8').trim()); } catch { /* missing: not ours */ }
+    if (holder !== process.pid) {
+      throw new AuditLockedError(Number.isFinite(holder) && holder > 0
+        ? `Another yourcall run took over the audit log (process ${holder}).`
+        : 'The audit log lock is gone, so this run stopped writing to it.');
+    }
     const safe = this.masker ? this.masker.maskDeep(fields) : fields;
     const entry = { n: this.n + 1, t: this.now().toISOString(), event, ...safe, prev: this.lastMac };
     const body = JSON.stringify(entry);

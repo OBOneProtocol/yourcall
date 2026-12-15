@@ -146,6 +146,9 @@ function isDeniedPath(p, ctx) {
   return deniedList(ctx).some((dd) => isInside(abs, dd));
 }
 
+const MAX_SCAN_DEPTH = 8;
+const MAX_SCAN_ENTRIES = 20000;
+
 /**
  * True when reading or listing this path, and everything under it, would reach
  * a denied path. Used for recursive and listing reads, where the target is a
@@ -156,17 +159,23 @@ function isDeniedPath(p, ctx) {
 function containsDeniedPath(p, ctx) {
   const abs = realOrResolved(path.resolve(ctx.workdir, expandHome(p)));
   if (deniedList(ctx).some((dd) => isInside(dd, abs))) return true;
-  // A bounded look for .env files and the policy file under the target.
+  // A bounded look for .env files and the policy file under the target. The
+  // look is bounded, so a tree it could not finish (deeper than MAX_SCAN_DEPTH
+  // folders, or more than MAX_SCAN_ENTRIES entries) counts as reaching a denied
+  // path: an unfinished look is not proof that nothing is there, and the step
+  // asks instead of running unchecked.
   let seen = 0;
   const stack = [[abs, 0]];
-  while (stack.length && seen < 3000) {
+  while (stack.length) {
     const [d, depth] = stack.pop();
     let entries;
     try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
     for (const e of entries) {
-      seen++;
+      if (++seen > MAX_SCAN_ENTRIES) return true;
       if (deniedName(e.name)) return true;
-      if (e.isDirectory() && depth < 4 && e.name !== 'node_modules' && e.name !== '.git') stack.push([path.join(d, e.name), depth + 1]);
+      if (!e.isDirectory() || e.name === 'node_modules' || e.name === '.git') continue;
+      if (depth >= MAX_SCAN_DEPTH) return true;
+      stack.push([path.join(d, e.name), depth + 1]);
     }
   }
   return false;

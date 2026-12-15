@@ -2,8 +2,8 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
-const fs = require('node:fs');
 const { classify, writePath } = require('./classify');
+const { gitConfigState } = require('./git-config');
 const { matchLoosen } = require('./policy');
 const { oneLine, visible, visibleOneLine } = require('./sanitize');
 const msg = require('../text/messages');
@@ -41,19 +41,19 @@ class Gate {
     /** @type {Map<string, {hash: string, tool: string, raw: string, category: string}>} */ this.released = new Map();
     /** @type {Set<string>} absolute paths the agent wrote during this run */ this.agentWrote = new Set();
     this.pendingCount = 0;
-    this.gitConfigFile = path.join(o.where.workdir, '.git', 'config');
-    this.gitConfigHash = this._gitConfigNow();
-    this.gitUntrusted = false;
-  }
-
-  _gitConfigNow() {
-    try { return crypto.createHash('sha256').update(fs.readFileSync(this.gitConfigFile)).digest('hex'); } catch { return ''; }
+    const git = gitConfigState(o.where.workdir);
+    this.gitConfigHash = git.hash;
+    // A repository whose own config can start a program (a filter driver, an
+    // include, submodules) never gets git as read-only in this run.
+    this.gitUntrusted = !git.safe;
+    if (!git.safe) o.log('git_config_untrusted', { note: git.reason });
   }
 
   /** Once the repository's git config changes during a run, git is no longer treated as read-only. */
   _checkGitConfig() {
     if (this.gitUntrusted) return;
-    if (this._gitConfigNow() !== this.gitConfigHash) {
+    const git = gitConfigState(this.o.where.workdir);
+    if (git.hash !== this.gitConfigHash || !git.safe) {
       this.gitUntrusted = true;
       this.o.log('git_config_changed', { note: 'git commands are no longer treated as read-only for the rest of this run' });
       this.o.feed('runner', 'The repository git settings changed during this run, so git commands now ask first', 'ok');

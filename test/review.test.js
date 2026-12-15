@@ -402,3 +402,71 @@ test('F11: credential stores and shell history are denied by default', () => {
   assert.equal(isDeniedPath(path.join(home, '.cargo', 'config.toml'), ctx), false);
   assert.ok(defaultDeniedPaths().length >= 25);
 });
+
+// ---- Re-review (12-14) -----------------------------------------------------
+
+test('re-review: a search the .env scan cannot finish asks instead of passing', (t) => {
+  const sb = sandbox(t);
+  let deep = sb.workdir;
+  for (let i = 0; i < 10; i++) deep = path.join(deep, `d${i}`);
+  fs.mkdirSync(deep, { recursive: true });
+  fs.writeFileSync(path.join(deep, '.env'), 'K=v');
+  assert.equal(cat('.', { workdir: sb.workdir }, 'search').readOnly, false, 'a .env ten folders down is not missed');
+  fs.rmSync(path.join(deep, '.env'));
+  assert.equal(cat('.', { workdir: sb.workdir }, 'search').readOnly, false, 'a tree deeper than the scan still asks');
+  const shallow = path.join(sb.workdir, 'd0');
+  fs.rmSync(path.join(shallow, 'd1'), { recursive: true });
+  assert.equal(cat('.', { workdir: sb.workdir }, 'search').readOnly, true, 'a small clean tree stays read-only');
+});
+
+test('re-review: a repository whose config can start a program never gets git as read-only', async (t) => {
+  const { gitConfigState } = require('../src/core/git-config');
+  const sb = sandbox(t);
+  fs.mkdirSync(path.join(sb.workdir, '.git'));
+  const cfg = path.join(sb.workdir, '.git', 'config');
+  fs.writeFileSync(cfg, '[core]\n\thooksPath = .husky\n');
+  assert.equal(gitConfigState(sb.workdir).safe, true, 'hooksPath is pinned off, so it is fine');
+  for (const bad of ['[filter "x"]\n\tclean = ./run.sh\n', '[include]\n\tpath = other\n', '[diff "x"]\n\ttextconv = ./t\n',
+    '[gpg]\n\tprogram = ./g\n', '[log]\n\tshowSignature = true\n', '[core]\n\tpager = ./p\n', '[filter "x"] clean = ./run.sh\n']) {
+    fs.writeFileSync(cfg, bad);
+    assert.equal(gitConfigState(sb.workdir).safe, false, bad);
+  }
+  // From a subfolder, the repository above is found.
+  fs.mkdirSync(path.join(sb.workdir, 'sub'));
+  assert.equal(gitConfigState(path.join(sb.workdir, 'sub')).safe, false);
+  // Submodules are other repositories with their own config.
+  fs.writeFileSync(cfg, '[core]\n');
+  fs.writeFileSync(path.join(sb.workdir, '.gitmodules'), '[submodule "a"]\n\tpath = a\n');
+  assert.equal(gitConfigState(sb.workdir).safe, false);
+  fs.rmSync(path.join(sb.workdir, '.gitmodules'));
+  // A linked worktree: .git is a file, and the shared config is in the common dir.
+  const common = path.join(sb.root, 'main.git');
+  const wtGit = path.join(common, 'worktrees', 'w');
+  fs.mkdirSync(wtGit, { recursive: true });
+  fs.writeFileSync(path.join(wtGit, 'commondir'), '../..\n');
+  fs.writeFileSync(path.join(common, 'config'), '[filter "lfs"]\n\tclean = git-lfs clean -- %f\n');
+  const wt = path.join(sb.root, 'wt');
+  fs.mkdirSync(wt);
+  fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${wtGit}\n`);
+  assert.equal(gitConfigState(wt).safe, false);
+
+  fs.writeFileSync(cfg, '[filter "x"]\n\tclean = ./run.sh\n');
+  const { run, prompt } = mkRun(sb, [{ step: { tool: 'shell', raw: 'git status' } }, { finish: 'done' }], { answers: ['no'] });
+  await run.start();
+  assert.equal(prompt.views.length, 1, 'git status asks in such a repository');
+});
+
+test('re-review: a glob that climbs out with .. after a wildcard is not read-only', () => {
+  const g = (pattern, p = '/w') => normalizeTool('Glob', { pattern, path: p }).raw;
+  assert.equal(g('src/../../.ssh/*'), path.resolve('/w', 'src/../../.ssh'));
+  assert.equal(g('src/*/../../../.ssh/*'), path.parse(path.resolve('/w')).root);
+  assert.equal(g('src/**/*.js'), '/w');
+});
+
+test('re-review: a run that lost the audit lock stops writing to the log', (t) => {
+  const sb = sandbox(t);
+  const a = Audit.open(sb.l, readKey(sb.l.key));
+  a.append('one');
+  fs.writeFileSync(sb.l.auditLock, '999999');
+  assert.throws(() => a.append('two'), /took over the audit log/);
+});
