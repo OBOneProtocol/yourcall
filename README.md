@@ -80,7 +80,7 @@ Please read these.
 
 - **Stage 1 has no OS sandbox.** yourcall cannot keep the agent inside one folder. Path rules are checked by yourcall before it asks, not enforced by the operating system. A command you approve can touch anything your account can touch. That is why every command outside a short read-only list asks first.
 - The audit log's seal key is stored on the same computer. It catches accidents and casual edits. A hostile process running as you could read the key. The sandbox in a later stage is what addresses that.
-- The Claude Code adapter is built against its documented pre-tool hook but is switched off until the manual check in [docs/SPIKE.md](docs/SPIKE.md) has been run and recorded. Until then `yourcall adapters` reports it as not usable. Nothing in this repository has been run against a real Claude Code session.
+- The Claude Code adapter has been checked against Claude Code 2.1.341 with the manual check in [docs/SPIKE.md](docs/SPIKE.md); results are in [docs/SPIKE-RESULTS.md](docs/SPIKE-RESULTS.md). The record is tied to that version: after a Claude Code update, `yourcall adapters` reports the adapter as not usable until you run the check again and record it with `yourcall adapters --record-spike claude-code`.
 - Windows paths (named pipes, `taskkill`, the fsync fallback) are written but have not been run on Windows.
 - No hand off, resume or undo yet. Edits are asked about as file changes and the prompt says plainly that they cannot be undone by yourcall.
 - One run at a time.
