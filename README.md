@@ -32,7 +32,7 @@ It also never asks for a password or code inside the chat. If an agent asks for 
 You need Node.js 22 or newer.
 
 ```
-git clone <this repository>
+git clone https://github.com/OBOneProtocol/yourcall.git
 cd yourcall
 npm link
 ```

@@ -12,7 +12,7 @@ Run on 2026-12-14, macOS, in a throwaway folder (`~/spike`), following `docs/SPI
 | C: crashed hook (`exit 1`), `default` | no file created | Not treated as a refusal by the hook itself: the call fell through to Claude Code's normal permission check, which refuses in headless `default` mode ("you haven't granted it yet"). |
 | C: crashed hook, `bypassPermissions` (extra) | **tools ran** | x.txt and y.txt were created. A crashing hook does not block anything on its own. |
 | C: hook that never answers (5 s timeout), `default` | no file created | Claude Code reported "A hook didn't answer in time, so it didn't check this action", then the normal permission check refused it. |
-| D: own settings (85 allow rules, one SessionStart hook) | pass | Check B in `default` ran with these loaded and the refusal still held. |
+| D: own settings (allow rules and a SessionStart hook) | pass | Check B in `default` ran with these loaded and the refusal still held. |
 | D: `--setting-sources ''` | pass | Accepted. With yourcall's exact flags (`default` mode, `--setting-sources ''`) the deny hook and the crashing hook both left no files. |
 | E: task on standard input | pass | Check A took the task on stdin. |
 

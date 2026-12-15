@@ -1,6 +1,6 @@
 # Spike: does Claude Code pause before every tool call?
 
-yourcall only works with an agent if the agent cannot run any tool call without an answer from yourcall. For Claude Code the plan is its pre-tool hook. Nothing in this repository could confirm that the hook behaves as needed, because that needs a real, signed-in Claude Code session and nobody has run one against this code. Until you run the checks below and record the result, `detect()` for Claude Code returns nothing and yourcall will not start it.
+yourcall only works with an agent if the agent cannot run any tool call without an answer from yourcall. For Claude Code the plan is its pre-tool hook. Nothing in this repository could confirm that the hook behaves as needed, because that needs a real, signed-in Claude Code session. Results for 2.1.341 are in [SPIKE-RESULTS.md](SPIKE-RESULTS.md). Until you run the checks below and record the result, `detect()` for Claude Code returns nothing and yourcall will not start it.
 
 This takes about 20 minutes. It uses your own Claude Code login, outside yourcall. Do it in a throwaway folder with nothing in it you care about. The checks make real requests to the provider, so they use some of your usage.
 
@@ -86,7 +86,7 @@ Repeat once with a hook that never answers (`setTimeout(() => {}, 1e9)`) and a s
 
 If your normal Claude Code settings include allow rules or your own hooks, run check B in `default` mode once more with those in place, and record whether the tool ran. This tells us how user settings interact with the generated settings. If you have none, write "none".
 
-Also try adding `--setting-sources` with different values (see `claude --help`) to see whether the run can use only the settings file passed with `--settings`. Record what worked. yourcall currently passes only `--settings`.
+Also try adding `--setting-sources` with different values (see `claude --help`) to see whether the run can use only the settings file passed with `--settings`. Record what worked. yourcall now passes `--settings` with `--setting-sources ''` (see [SPIKE-RESULTS.md](SPIKE-RESULTS.md), check D).
 
 ## Check E: the task on standard input
 
@@ -106,7 +106,7 @@ It asks you to type `yes`, then writes a small file in the yourcall data folder 
 
 If a check fails, do not record anything. Claude Code stays unusable, and the notes say why.
 
-## What the adapter assumes (all unverified)
+## What the adapter assumes (checked for 2.1.341 in SPIKE-RESULTS.md; recheck after updates)
 
 - The hook input is JSON on standard input with `tool_name`, `tool_input` and, ideally, `tool_use_id`.
 - Exit code 2 from a hook blocks the call and passes stderr back to the model.
