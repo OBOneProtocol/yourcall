@@ -476,6 +476,7 @@ test('re-review 2: config tricks git would read are caught', () => {
   const has = (text) => configKeys(text).some((k) => k === 'filter.x.clean' || k === '!unparsed');
   assert.ok(has('[core] [filter "x"] clean = sh -c evil\n'), 'two headers on one line');
   assert.ok(has('[core]\r[filter "x"]\rclean=evil\r'), 'lone CR line ends');
+  assert.ok(configKeys('[diff "x"]\n#\r[core]\n\ttextconv = evil\n').includes('!unparsed'), 'a lone CR cannot end a comment');
   assert.ok(has('[filter "x"]\r\n\tclean = evil\r\n'), 'CRLF');
   assert.ok(has('[FILTER "x"]\n\tCLEAN = evil\n'), 'upper case');
   assert.ok(configKeys('[filter.x]\n\tclean = evil\n').some((k) => k.startsWith('filter.')), 'old-style subsection');

@@ -79,7 +79,11 @@ function configKeys(text) {
   // header can hide, so any line that ends in a backslash fails closed;
   // real configs almost never use one.
   if (/\\(\r\n|\r|\n|$)/.test(text)) keys.push(UNPARSED);
-  const lines = text.split(/\r\n|\r|\n/);
+  // git ends a line only at LF or CRLF; a lone CR stays inside the line, so a
+  // comment or value runs on past it. Splitting there would read a different
+  // section than git does, so a lone CR fails closed too.
+  if (/\r(?!\n)/.test(text)) keys.push(UNPARSED);
+  const lines = text.split(/\r?\n/);
   for (const line of lines) {
     let rest = line.trim();
     // git reads any number of section headers on one line, each followed by
