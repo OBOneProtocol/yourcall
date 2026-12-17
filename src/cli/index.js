@@ -13,10 +13,12 @@ const { killTree } = require('../core/spawn');
 const msg = require('../text/messages');
 const { Prompt, controllingTerminal } = require('./prompt');
 const { runSetup } = require('./setup');
+const { runDemo } = require('../demo');
 
 const HELP = [
   'Usage: yourcall <command>',
   '',
+  '  demo                          see the approval step work in 30 seconds, nothing installed',
   '  setup                         three questions, then you are ready',
   '  run "<task>" [--dir <folder>] [--repo <address>] [--adapter <name>]',
   '  stop [<run>]                  stop a run now',
@@ -85,6 +87,8 @@ async function main(argv, ioIn = {}) {
         return 0;
       case 'adapters':
         return await cmdAdapters(io, l, flags, out, err);
+      case 'demo':
+        return await runDemo({ makePrompt: () => makePrompt(io, flags), out, err, handleSignals: io.handleSignals, tmpParent: io.demoTmp });
       case 'setup':
         return await cmdSetup(io, home, flags, out, err);
       case 'run':

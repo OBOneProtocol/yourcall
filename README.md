@@ -2,9 +2,43 @@
 
 yourcall runs one task on one coding agent and keeps you in charge. The agent does the work. yourcall sits between you and the agent, and it is the part that can say "wait".
 
+## See it work in 30 seconds
+
+```
+node bin/yourcall.js demo
+```
+
+This needs only Node.js 22 or newer. No account, no setup, no network, and no Claude Code. The agent in the demo is a scripted stand-in, not a real AI. It reads a file, then asks to change one line in a file in a temporary folder. You answer. The folder is removed at the end, also if you press Ctrl+C. This is a real run, captured here with the answer `yes` (trimmed):
+
+```
+This is a demo. The agent is a scripted stand-in, not a real AI, and nothing leaves this computer.
+...
+Agent says: Hello. I am a scripted demo, not a real AI. First I will read notes.txt.
+  3  06:08:26  Agent: Read .../work/notes.txt (ok)
+Agent says: The notes say to tick off the plants. I want to change one line in todo.txt.
+  5  06:08:26  You: Asked to run .../work/todo.txt (waiting)
+
+What happens:     Change a file: .../work/todo.txt [edit ...; first change: "- [ ] water the plants" -> "- [x] water the plants"]
+What it affects:  A file in your folder.
+Can it be undone: Partly. yourcall cannot undo this yet; keep your own copy if the file matters.
+
+Type yes to do it, or no to stop this step.
+> yes
+  6  06:08:27  You: You said yes (ok)
+  7  06:08:27  Agent: Changed .../work/todo.txt (ok)
+Agent says: The change was made. That is everything I wanted to do.
+
+Result: you said yes, so the change really happened. todo.txt now has "- [x] water the plants".
+The demo's own audit log is intact: 7 entries. It recorded your answer, and it is removed with the demo folder.
+```
+
+Answer `no` and the file stays as it was: "Result: you said no, so nothing changed." Reading the first file never asked, because only the change needs your word. With no terminal, the change is declined.
+
+Everything else is the real thing: the real run, the real approval step, the real hook and the real audit log. Only the agent is scripted.
+
 Every step the agent wants to take is checked first. Reading files is allowed. Anything that could change something, send something, or cost something stops and waits for you to type `yes`. Everything that happens is written down in a log you can read afterwards.
 
-This is stage 1 of a larger plan. It is a command-line tool and a small library for Node.js, with no runtime dependencies.
+It is a command-line tool and a small library for Node.js, with no runtime dependencies.
 
 ## What it never does without asking
 
@@ -57,6 +91,7 @@ Other commands:
 | `yourcall policy check [file]` | checks a policy file |
 | `yourcall about` | the three-sentence summary; `about --data` says what data goes where |
 | `yourcall adapters` | which agents can be used, and why not if one cannot |
+| `yourcall demo` | the 30-second demo above; nothing is installed or kept |
 
 Add `--plain` (or set `NO_COLOR`) for output with no styling.
 
@@ -78,7 +113,7 @@ yourcall sends nothing anywhere and has no telemetry. The agent you choose sends
 
 Please read these.
 
-- **Stage 1 has no OS sandbox.** yourcall cannot keep the agent inside one folder. Path rules are checked by yourcall before it asks, not enforced by the operating system. A command you approve can touch anything your account can touch. That is why every command outside a short read-only list asks first.
+- **This is stage 1 of a larger plan, and it has no OS sandbox.** yourcall cannot keep the agent inside one folder. Path rules are checked by yourcall before it asks, not enforced by the operating system. A command you approve can touch anything your account can touch. That is why every command outside a short read-only list asks first.
 - The audit log's seal key is stored on the same computer. It catches accidents and casual edits. A hostile process running as you could read the key. The sandbox in a later stage is what addresses that.
 - The Claude Code adapter has been checked against Claude Code 2.1.341 with the manual check in [docs/SPIKE.md](docs/SPIKE.md); results are in [docs/SPIKE-RESULTS.md](docs/SPIKE-RESULTS.md). The record is tied to that version: after a Claude Code update, `yourcall adapters` reports the adapter as not usable until you run the check again and record it with `yourcall adapters --record-spike claude-code`.
 - Windows paths (named pipes, `taskkill`, the fsync fallback) are written but have not been run on Windows.
