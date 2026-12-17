@@ -132,3 +132,5 @@ Tests use `node:test`, run offline, and use a scripted fake agent plus a stand-i
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE). Copyright 2026 Jesse Obymako.
+
+Built by Jesse Obymako. More of my work: [oboneprotocol.github.io](https://oboneprotocol.github.io/).
