@@ -16,7 +16,7 @@ This is a demo. The agent is a scripted stand-in, not a real AI, and nothing lea
 Agent says: Hello. I am a scripted demo, not a real AI. First I will read notes.txt.
   3  06:08:26  Agent: Read .../work/notes.txt (ok)
 Agent says: The notes say to tick off the plants. I want to change one line in todo.txt.
-  5  06:08:26  You: Asked to run .../work/todo.txt (waiting)
+  5  06:08:26  You: Asked to change .../work/todo.txt (waiting)
 
 What happens:     Change a file: .../work/todo.txt [edit ...; first change: "- [ ] water the plants" -> "- [x] water the plants"]
 What it affects:  A file in your folder.
@@ -32,9 +32,9 @@ Result: you said yes, so the change really happened. todo.txt now has "- [x] wat
 The demo's own audit log is intact: 7 entries. It recorded your answer, and it is removed with the demo folder.
 ```
 
-Answer `no` and the file stays as it was: "Result: you said no, so nothing changed." Reading the first file never asked, because only the change needs your word. With no terminal, the change is declined.
+Answer `no` and the file stays as it was: "Result: you said no, so nothing changed." It read the first file without asking, because reading is allowed and changing is not. With no terminal, the change is declined.
 
-Everything else is the real thing: the real run, the real approval step, the real hook and the real audit log. Only the agent is scripted.
+The run, the approval step, the hook and the audit log are the same code a real run uses. The agent is scripted, so the checks on the agent itself (its version and its settings in your folder) are skipped.
 
 Every step the agent wants to take is checked first. Reading files is allowed. Anything that could change something, send something, or cost something stops and waits for you to type `yes`. Everything that happens is written down in a log you can read afterwards.
 

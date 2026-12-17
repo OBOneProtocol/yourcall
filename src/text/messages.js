@@ -127,8 +127,8 @@ function stepDone(s) {
   if (s.tool === 'write') return `Changed ${raw}`;
   return `Ran ${raw}`;
 }
-/** @param {{raw: string}} s */
-const askedTo = (s) => `Asked to run ${oneLine(s.raw)}`;
+/** @param {{raw: string, tool?: string}} s */
+const askedTo = (s) => `Asked to ${s.tool === 'write' ? 'change' : 'run'} ${oneLine(s.raw)}`;
 
 module.exports = {
   FIRST_RUN, ISOLATION_LINE, providerLine, LOCAL_PROVIDER_LINE, dataStatement, REASK, PROMPT_TAIL, NO_TERMINAL, MARKER,

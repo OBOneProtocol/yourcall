@@ -83,6 +83,28 @@ test('demo: a real Ctrl+C (SIGINT) to the process removes the folder', async (t)
   assert.deepEqual(fs.readdirSync(parent).filter((n) => n.startsWith('yourcall-demo-')), []);
 });
 
+test('demo: closing the terminal (SIGHUP) removes the folder', { skip: process.platform === 'win32' }, async (t) => {
+  const parent = tmpParent(t);
+  const home = fs.mkdtempSync(path.join(parent, 'h-'));
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, [BIN, 'demo'], { env: { PATH: '/nonexistent', HOME: home, TMPDIR: parent }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  let sent = false;
+  child.stdout.on('data', (x) => { out += x; if (!sent && out.includes('Read ')) { sent = true; child.kill('SIGHUP'); } });
+  const code = await new Promise((r) => child.on('close', (c, s) => r(c ?? s)));
+  assert.equal(sent, true, out);
+  assert.equal(code, 129, out);
+  assert.deepEqual(fs.readdirSync(parent).filter((n) => n.startsWith('yourcall-demo-')), []);
+});
+
+test('demo only names a way to stop that works for the demo', async (t) => {
+  const { d } = demoDrive(t, ['yes']);
+  assert.equal(await main(['demo', '--plain'], d.io), 0, d.text());
+  assert.match(d.text(), /To stop it at any time, press Ctrl\+C\./);
+  assert.doesNotMatch(d.text(), /yourcall stop/);
+  assert.match(d.text(), /Asked to change .*todo\.txt/);
+});
+
 test('the demo agent cannot be chosen by run --adapter, an environment variable or config', async (t) => {
   assert.deepEqual(adapters.listIds({}), ['claude-code']);
   assert.deepEqual(adapters.listIds({ YOURCALL_ALLOW_FAKE: '1' }), ['claude-code', 'fake']);

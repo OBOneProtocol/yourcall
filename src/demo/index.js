@@ -33,7 +33,14 @@ async function runDemo(o) {
   // Ctrl+C before the run takes over (the run handles it itself after that).
   const early = () => { if (!running) { cleanup(); process.exit(130); } };
   const exitHook = () => cleanup();
-  if (o.handleSignals !== false) { process.on('SIGINT', early); process.on('SIGTERM', early); }
+  // Closing the terminal window: end the agent if it is running, then clean up.
+  let current = null;
+  const hangup = () => {
+    const leave = () => { cleanup(); process.exit(129); };
+    if (!current) { leave(); return; }
+    Promise.resolve(current.stop('the terminal was closed')).then(leave, leave);
+  };
+  if (o.handleSignals !== false) { process.on('SIGINT', early); process.on('SIGTERM', early); process.on('SIGHUP', hangup); }
   process.on('exit', exitHook);
   try {
     mkdirPrivate(home);
@@ -45,10 +52,14 @@ async function runDemo(o) {
     const l = layout(home);
     createKey(l.key);
     writeConfirmedPolicy(home, policyLib.defaultPolicy());
+    // The first-run text mentions `yourcall stop`, which looks in the real data
+    // folder and so cannot reach the demo. The demo prints its own line instead.
+    fs.writeFileSync(l.firstRunDone, new Date().toISOString() + '\n', { mode: 0o600 });
 
     out(INTRO);
     out(`It works in a temporary folder, ${workdir}, and removes it when it ends.`);
     out('The agent will read a file (no question), then ask to change one line in another file (you decide), then finish.');
+    out('To stop it at any time, press Ctrl+C.');
     out();
 
     const env = { PATH: process.env.PATH, HOME: process.env.HOME, YOURCALL_HOME: home };
@@ -62,6 +73,7 @@ async function runDemo(o) {
     });
     prompt.onInterrupt = () => { run.stop('Ctrl+C'); };
     running = true;
+    current = run;
     const r = await run.start();
     if (r.status === 'stopped') { out('Stopped. The demo folder is removed.'); return 130; }
     if (r.status !== 'done') { err('The demo did not finish. The demo folder is removed.'); return 1; }
@@ -81,6 +93,7 @@ async function runDemo(o) {
     cleanup();
     process.removeListener('SIGINT', early);
     process.removeListener('SIGTERM', early);
+    process.removeListener('SIGHUP', hangup);
     process.removeListener('exit', exitHook);
   }
 }
