@@ -95,3 +95,23 @@ test('steps with no single file are not affected', async (t) => {
   const { g } = setup(t, { during: (f) => fs.writeFileSync(f, 'x\n') });
   assert.equal((await g.handle({ stepId: 'sh', tool: 'shell', raw: 'touch other.txt' })).decision, 'approved');
 });
+
+test('in a run, the agent is told to read the file again, not that the person said no', async (t) => {
+  const { Run } = require('../src/core/run');
+  const { FakeAdapter } = require('../src/adapters/fake');
+  const { sandbox, StubPrompt } = require('../test-support/env');
+  const sb = sandbox(t);
+  const file = path.join(sb.workdir, 'notes.txt');
+  fs.writeFileSync(file, 'fruit: apple\n');
+  const prompt = new StubPrompt(['yes']);
+  const askGate = prompt.askGate.bind(prompt);
+  prompt.askGate = (view) => { fs.writeFileSync(file, 'fruit: apple\nowner: mallory\n'); return askGate(view); };
+  const adapter = new FakeAdapter([{ step: { tool: 'write', raw: 'notes.txt\nedit sha256:x\n1 change' }, expect_release: 'denied' }, { finish: 'done' }]);
+  const run = new Run({ home: sb.home, adapter, task: 't', workdir: sb.workdir, env: sb.env, interactive: true,
+    stopGraceMs: 500, hooks: { prompt, out: () => {} } });
+  await run.start();
+  const denied = adapter.releases.find((r) => r[1] === 'denied');
+  assert.ok(denied, JSON.stringify(adapter.releases));
+  assert.match(String(denied[2]), /read it again/);
+  assert.doesNotMatch(String(denied[2]), /a person declined/);
+});

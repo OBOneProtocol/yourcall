@@ -439,7 +439,10 @@ class Run {
       await this.o.adapter.release(step.stepId, 'approved');
       return undefined;
     }
-    await this.o.adapter.release(step.stepId, 'denied', r.by === 'policy' ? 'your policy does not allow this' : 'a person declined');
+    const why = r.by === 'policy' ? 'your policy does not allow this'
+      : r.by === 'target-changed' ? 'the file changed while the person was deciding; read it again before proposing a change, and the person will be asked again'
+        : 'a person declined';
+    await this.o.adapter.release(step.stepId, 'denied', why);
     if (r.limit) {
       if (r.limit === 'change') this.out('Run stopped so you can start again with a new task.');
       await this.stop('declined 3 times: ' + r.limit, { fromLoop: true });
