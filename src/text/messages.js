@@ -127,6 +127,8 @@ function stepDone(s) {
   if (s.tool === 'write') return `Changed ${raw}`;
   return `Ran ${raw}`;
 }
+/** @param {string} file */
+const targetChanged = (file) => `Not done: ${oneLine(file)} changed while you were deciding, so your yes no longer matches it. The agent has to look again and ask again`;
 /** @param {{raw: string, tool?: string}} s */
 const askedTo = (s) => `Asked to ${s.tool === 'write' ? 'change' : 'run'} ${oneLine(s.raw)}`;
 
@@ -134,5 +136,5 @@ module.exports = {
   FIRST_RUN, ISOLATION_LINE, providerLine, LOCAL_PROVIDER_LINE, dataStatement, REASK, PROMPT_TAIL, NO_TERMINAL, MARKER,
   declineLimit, DECLINE_REASK, DETACHED_NOTE, STOPPING, stopped, interruptedStep, errorLine, CREDENTIAL_WARNING, agentSays,
   unclearTask, gaveUp, FINISHED, ENDED_EARLY, gateBypass, NEED_SETUP, adapterRefused, describe, renderPrompt,
-  stepDone, askedTo,
+  stepDone, askedTo, targetChanged,
 };

@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const { classify, writePath } = require('./classify');
 const { gitConfigState } = require('./git-config');
@@ -67,6 +68,21 @@ class Gate {
     return rel.startsWith('..') || path.isAbsolute(rel);
   }
 
+  /**
+   * What a file step's target holds right now, so an answer can be checked
+   * against the file the person was shown. Null for steps with no single file.
+   * @param {string} tool @param {string} raw
+   */
+  _targetState(tool, raw) {
+    if (tool !== 'write') return null;
+    const file = path.resolve(this.o.where.workdir, writePath(raw));
+    try {
+      return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    } catch (e) {
+      return e && e.code === 'ENOENT' ? 'absent' : 'unreadable';
+    }
+  }
+
   _ctx() {
     return {
       workdir: this.o.where.workdir,
@@ -123,6 +139,7 @@ class Gate {
 
     // The gate is shown (and durable) before anything is asked.
     log('gate_shown', base);
+    const targetBefore = this._targetState(tool, raw);
     feed('person', msg.askedTo({ raw: tool === 'write' ? writePath(shownRaw) : flatRaw, tool }), 'waiting');
     const d = msg.describe({ category: cls.category, raw: shownRaw, tool, outside: this._outside(tool, raw) });
     const view = { ...d, category: cls.category, raw: flatRaw, secret: masker.containsSecret(raw), stepId };
@@ -147,6 +164,15 @@ class Gate {
     log('gate_answered', { ...base, answer, by });
 
     if (answer === 'yes') {
+      // A yes covers the file as it was when the question was shown. If it
+      // changed while the question waited, the person never saw what the step
+      // would now change, so the step is refused and the agent has to look again.
+      const targetAfter = this._targetState(tool, raw);
+      if (targetBefore !== targetAfter || targetAfter === 'unreadable') {
+        log('gate_target_changed', { ...base, note: 'the file changed while the question was waiting' });
+        feed('runner', msg.targetChanged(visibleOneLine(writePath(shownRaw))), 'declined');
+        return { decision: 'denied', category: cls.category, by: 'target-changed' };
+      }
       feed('person', 'You said yes', 'ok');
       return release(by);
     }
